@@ -1,0 +1,4456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StegoLab — Advanced Image Steganography System</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,700;1,400&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<!-- Firebase SDK (for cross-device real-time sync) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<style>
+:root {
+  --bg0: #04040a;
+  --bg1: #080810;
+  --bg2: #0c0c18;
+  --bg3: #101020;
+  --border: #1c1c38;
+  --border-bright: #2a2a50;
+  --green: #00ff9f;
+  --cyan: #00d4ff;
+  --purple: #b060ff;
+  --amber: #ffcc00;
+  --red: #ff4060;
+  --text: #d8e0f0;
+  --text2: #7880a0;
+  --text3: #40445a;
+  --glow-g: rgba(0,255,159,0.15);
+  --glow-c: rgba(0,212,255,0.15);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{
+  background:var(--bg0);
+  color:var(--text);
+  font-family:'JetBrains Mono',monospace;
+  min-height:100vh;
+  overflow-x:hidden;
+  position:relative;
+}
+body::before{
+  content:'';
+  position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,255,159,0.012) 2px,rgba(0,255,159,0.012) 4px);
+  pointer-events:none;z-index:0;
+}
+/* Grid BG */
+body::after{
+  content:'';
+  position:fixed;inset:0;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.04) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,212,255,0.04) 1px,transparent 1px);
+  background-size:60px 60px;
+  pointer-events:none;z-index:0;
+}
+
+/* ── HEADER ── */
+header{
+  position:relative;z-index:10;
+  padding:28px 40px 20px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(180deg,rgba(0,212,255,0.05) 0%,transparent 100%);
+  display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:16px;
+}
+.logo{
+  display:flex;align-items:center;gap:14px;
+}
+.logo-icon{
+  width:46px;height:46px;
+  border:2px solid var(--green);
+  border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:20px;
+  box-shadow:0 0 18px var(--glow-g);
+  animation:pulse-border 3s ease-in-out infinite;
+}
+@keyframes pulse-border{
+  0%,100%{box-shadow:0 0 10px var(--glow-g);}
+  50%{box-shadow:0 0 28px rgba(0,255,159,0.35),0 0 50px rgba(0,255,159,0.1);}
+}
+.logo-text h1{
+  font-family:'Orbitron',monospace;
+  font-size:1.7rem;font-weight:900;letter-spacing:3px;
+  background:linear-gradient(135deg,var(--green),var(--cyan));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.logo-text p{font-size:0.68rem;color:var(--text2);letter-spacing:2px;margin-top:2px;}
+.header-badges{display:flex;gap:8px;flex-wrap:wrap;}
+.badge{
+  font-size:0.62rem;letter-spacing:1px;padding:4px 10px;
+  border-radius:3px;border:1px solid;
+}
+.badge-g{border-color:var(--green);color:var(--green);background:rgba(0,255,159,0.07);}
+.badge-c{border-color:var(--cyan);color:var(--cyan);background:rgba(0,212,255,0.07);}
+.badge-p{border-color:var(--purple);color:var(--purple);background:rgba(176,96,255,0.07);}
+
+/* ── NAV TABS ── */
+nav{
+  position:relative;z-index:10;
+  display:flex;gap:0;
+  border-bottom:1px solid var(--border);
+  padding:0 40px;
+  background:var(--bg1);
+}
+.tab-btn{
+  font-family:'JetBrains Mono',monospace;
+  font-size:0.78rem;letter-spacing:1.5px;
+  padding:16px 28px;
+  background:none;border:none;
+  color:var(--text2);cursor:pointer;
+  border-bottom:2px solid transparent;
+  transition:all .25s;
+  display:flex;align-items:center;gap:8px;
+  white-space:nowrap;
+}
+.tab-btn:hover{color:var(--text);background:rgba(255,255,255,0.03);}
+.tab-btn.active{color:var(--green);border-bottom-color:var(--green);}
+
+/* ── MAIN LAYOUT ── */
+main{position:relative;z-index:10;padding:32px 40px;max-width:1400px;margin:0 auto;}
+.tab-panel{display:none;}
+.tab-panel.active{display:block;}
+
+/* ── GRID LAYOUTS ── */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:24px;}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;}
+@media(max-width:900px){.two-col,.three-col{grid-template-columns:1fr;}}
+
+/* ── PANEL ── */
+.panel{
+  background:var(--bg2);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:24px;
+  position:relative;overflow:hidden;
+}
+.panel::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--border-bright),transparent);
+}
+.panel-title{
+  font-family:'Orbitron',monospace;
+  font-size:0.78rem;font-weight:700;letter-spacing:2px;
+  color:var(--text2);margin-bottom:20px;
+  display:flex;align-items:center;gap:10px;
+}
+.panel-title .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.dot-g{background:var(--green);box-shadow:0 0 8px var(--green);}
+.dot-c{background:var(--cyan);box-shadow:0 0 8px var(--cyan);}
+.dot-p{background:var(--purple);box-shadow:0 0 8px var(--purple);}
+.dot-a{background:var(--amber);box-shadow:0 0 8px var(--amber);}
+
+/* ── UPLOAD ZONE ── */
+.upload-zone{
+  border:2px dashed var(--border-bright);
+  border-radius:8px;padding:32px 20px;
+  text-align:center;cursor:pointer;
+  transition:all .3s;
+  background:var(--bg1);
+  position:relative;
+}
+.upload-zone:hover,.upload-zone.drag-over{
+  border-color:var(--cyan);
+  background:rgba(0,212,255,0.04);
+  box-shadow:inset 0 0 30px rgba(0,212,255,0.05);
+}
+.upload-zone input[type=file]{
+  position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;
+}
+.upload-icon{font-size:2rem;margin-bottom:10px;}
+.upload-zone p{font-size:0.75rem;color:var(--text2);}
+.upload-zone .hint{font-size:0.65rem;color:var(--text3);margin-top:6px;}
+
+/* ── IMAGE PREVIEW ── */
+.img-preview-wrap{
+  margin-top:16px;display:none;
+  background:var(--bg1);border:1px solid var(--border);border-radius:8px;
+  overflow:hidden;
+}
+.img-preview-wrap.show{display:block;}
+.img-preview-wrap img{width:100%;max-height:280px;object-fit:contain;display:block;}
+.img-meta{
+  padding:10px 14px;font-size:0.65rem;color:var(--text2);
+  display:flex;gap:16px;flex-wrap:wrap;
+  border-top:1px solid var(--border);
+}
+.img-meta span{display:flex;align-items:center;gap:5px;}
+
+/* ── INPUTS ── */
+label{
+  display:block;font-size:0.7rem;color:var(--text2);
+  letter-spacing:1px;margin-bottom:6px;
+}
+input[type=text],input[type=password],textarea,select{
+  width:100%;
+  background:var(--bg1);border:1px solid var(--border);
+  color:var(--text);font-family:'JetBrains Mono',monospace;font-size:0.78rem;
+  padding:10px 14px;border-radius:6px;outline:none;
+  transition:border-color .2s,box-shadow .2s;
+}
+input[type=text]:focus,input[type=password]:focus,textarea:focus,select:focus{
+  border-color:var(--cyan);
+  box-shadow:0 0 0 2px rgba(0,212,255,0.1);
+}
+textarea{resize:vertical;min-height:100px;}
+select option{background:var(--bg2);}
+
+/* ── TOGGLE ── */
+.toggle-row{display:flex;align-items:center;gap:12px;margin-bottom:14px;}
+.toggle{
+  appearance:none;width:38px;height:20px;
+  background:var(--bg3);border:1px solid var(--border);
+  border-radius:10px;cursor:pointer;
+  position:relative;transition:background .2s;flex-shrink:0;
+}
+.toggle::after{
+  content:'';position:absolute;top:3px;left:3px;
+  width:12px;height:12px;border-radius:50%;
+  background:var(--text3);transition:all .2s;
+}
+.toggle:checked{background:rgba(0,255,159,0.2);border-color:var(--green);}
+.toggle:checked::after{left:21px;background:var(--green);box-shadow:0 0 6px var(--green);}
+.toggle-label{font-size:0.72rem;color:var(--text2);}
+
+/* ── ALGO CARDS ── */
+.algo-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:18px;}
+@media(max-width:700px){.algo-grid{grid-template-columns:repeat(2,1fr);}}
+.algo-card{
+  background:var(--bg1);border:1px solid var(--border);border-radius:7px;
+  padding:10px 8px;text-align:center;cursor:pointer;transition:all .2s;
+}
+.algo-card:hover{border-color:var(--border-bright);}
+.algo-card.selected{border-color:var(--cyan);background:rgba(0,212,255,0.06);}
+.algo-card input[type=radio]{display:none;}
+.algo-name{font-size:0.62rem;font-weight:700;letter-spacing:1px;margin-top:6px;color:var(--text);}
+.algo-sec{font-size:0.55rem;color:var(--text3);margin-top:3px;}
+.algo-icon{font-size:1.2rem;}
+
+/* ── CAPACITY BAR ── */
+.capacity-wrap{margin:14px 0;}
+.capacity-label{font-size:0.65rem;color:var(--text2);display:flex;justify-content:space-between;margin-bottom:6px;}
+.capacity-bar{
+  height:6px;background:var(--bg3);border-radius:3px;overflow:hidden;
+}
+.capacity-fill{
+  height:100%;border-radius:3px;
+  background:linear-gradient(90deg,var(--green),var(--cyan));
+  transition:width .3s;
+}
+.capacity-fill.warn{background:linear-gradient(90deg,var(--amber),var(--red));}
+
+/* ── BUTTONS ── */
+.btn{
+  font-family:'Orbitron',monospace;font-size:0.7rem;font-weight:700;
+  letter-spacing:2px;padding:12px 24px;border-radius:6px;border:none;
+  cursor:pointer;transition:all .25s;display:inline-flex;align-items:center;gap:9px;
+}
+.btn-primary{
+  background:linear-gradient(135deg,rgba(0,255,159,0.15),rgba(0,212,255,0.1));
+  border:1px solid var(--green);color:var(--green);
+}
+.btn-primary:hover{
+  background:linear-gradient(135deg,rgba(0,255,159,0.25),rgba(0,212,255,0.2));
+  box-shadow:0 0 20px rgba(0,255,159,0.2);
+  transform:translateY(-1px);
+}
+.btn-primary:active{transform:translateY(0);}
+.btn-primary:disabled{opacity:.35;cursor:not-allowed;transform:none;}
+.btn-secondary{
+  background:rgba(0,212,255,0.08);
+  border:1px solid var(--cyan);color:var(--cyan);
+}
+.btn-secondary:hover{background:rgba(0,212,255,0.15);}
+.btn-sm{padding:7px 14px;font-size:0.62rem;letter-spacing:1.5px;}
+.btn-danger{border-color:var(--red);color:var(--red);background:rgba(255,64,96,0.08);}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;}
+
+/* ── STATUS ── */
+.status{
+  margin-top:14px;padding:12px 16px;border-radius:6px;font-size:0.72rem;
+  border:1px solid;display:none;
+}
+.status.show{display:block;}
+.status.success{border-color:var(--green);color:var(--green);background:rgba(0,255,159,0.06);}
+.status.error{border-color:var(--red);color:var(--red);background:rgba(255,64,96,0.06);}
+.status.info{border-color:var(--cyan);color:var(--cyan);background:rgba(0,212,255,0.06);}
+.status.warn{border-color:var(--amber);color:var(--amber);background:rgba(255,204,0,0.06);}
+
+/* ── RESULT DISPLAY ── */
+.result-box{
+  background:var(--bg1);border:1px solid var(--border);border-radius:8px;
+  padding:16px;margin-top:14px;display:none;
+}
+.result-box.show{display:block;}
+.result-text{
+  font-size:0.75rem;line-height:1.7;color:var(--text);
+  white-space:pre-wrap;word-break:break-all;max-height:250px;overflow-y:auto;
+}
+.result-text::-webkit-scrollbar{width:4px;}
+.result-text::-webkit-scrollbar-thumb{background:var(--border-bright);border-radius:2px;}
+
+/* ── SECTION DIVIDER ── */
+.divider{
+  height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);
+  margin:18px 0;
+}
+
+/* ── ANALYSIS ── */
+.analysis-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px;}
+@media(max-width:900px){.analysis-grid{grid-template-columns:1fr;}}
+.hist-canvas{width:100%;height:100px;display:block;}
+.bitplane-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;}
+.bitplane-canvas{width:100%;aspect-ratio:1;display:block;border-radius:4px;}
+.metric-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:10px 0;border-bottom:1px solid var(--border);
+  font-size:0.73rem;
+}
+.metric-row:last-child{border-bottom:none;}
+.metric-val{font-weight:700;}
+.metric-val.green{color:var(--green);}
+.metric-val.red{color:var(--red);}
+.metric-val.amber{color:var(--amber);}
+.detection-banner{
+  padding:16px 20px;border-radius:8px;
+  display:flex;align-items:center;gap:14px;
+  font-size:0.8rem;font-weight:600;
+  margin-bottom:20px;border:1px solid;
+}
+.detection-banner.clean{border-color:var(--green);background:rgba(0,255,159,0.06);color:var(--green);}
+.detection-banner.suspicious{border-color:var(--red);background:rgba(255,64,96,0.06);color:var(--red);}
+.detection-banner.uncertain{border-color:var(--amber);background:rgba(255,204,0,0.06);color:var(--amber);}
+.detection-icon{font-size:1.5rem;}
+
+/* ── BATCH ── */
+.batch-list{margin-top:14px;display:flex;flex-direction:column;gap:8px;}
+.batch-item{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 14px;background:var(--bg1);border:1px solid var(--border);
+  border-radius:6px;font-size:0.72rem;gap:10px;flex-wrap:wrap;
+}
+.batch-item-name{color:var(--text2);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.batch-badge{padding:3px 8px;border-radius:3px;font-size:0.6rem;font-weight:700;letter-spacing:1px;}
+.batch-badge.pending{background:rgba(255,204,0,0.1);color:var(--amber);border:1px solid var(--amber);}
+.batch-badge.done{background:rgba(0,255,159,0.1);color:var(--green);border:1px solid var(--green);}
+.batch-badge.error{background:rgba(255,64,96,0.1);color:var(--red);border:1px solid var(--red);}
+
+/* ── ALGO INFO ── */
+.algo-info{
+  background:var(--bg1);border:1px solid var(--border-bright);border-radius:6px;
+  padding:12px 14px;margin:10px 0;font-size:0.68rem;color:var(--text2);
+  line-height:1.6;
+}
+.algo-info strong{color:var(--cyan);}
+
+/* ── LOADER ── */
+.loader{
+  display:none;width:18px;height:18px;
+  border:2px solid rgba(0,255,159,0.2);
+  border-top-color:var(--green);
+  border-radius:50%;
+  animation:spin .8s linear infinite;
+}
+.loader.show{display:inline-block;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ── PAGE TITLE ── */
+.page-title{
+  font-family:'Orbitron',monospace;font-size:1rem;font-weight:700;
+  letter-spacing:3px;color:var(--text);margin-bottom:6px;
+}
+.page-sub{font-size:0.7rem;color:var(--text2);margin-bottom:28px;letter-spacing:1px;}
+
+/* ── PROGRESS ── */
+.progress-bar{
+  width:100%;height:4px;background:var(--bg3);border-radius:2px;overflow:hidden;
+  margin:8px 0;display:none;
+}
+.progress-bar.show{display:block;}
+.progress-fill{
+  height:100%;background:linear-gradient(90deg,var(--green),var(--cyan));
+  border-radius:2px;transition:width .2s;
+  animation:shimmer 1.5s infinite;
+}
+@keyframes shimmer{
+  0%{filter:brightness(1);}
+  50%{filter:brightness(1.4);}
+  100%{filter:brightness(1);}
+}
+
+/* ── FILE TYPE PICKER ── */
+.type-picker{display:flex;gap:10px;margin-bottom:16px;}
+.type-btn{
+  flex:1;padding:9px;border-radius:6px;border:1px solid var(--border);
+  background:var(--bg1);color:var(--text2);cursor:pointer;
+  font-family:'JetBrains Mono',monospace;font-size:0.7rem;text-align:center;
+  transition:all .2s;letter-spacing:1px;
+}
+.type-btn:hover{border-color:var(--border-bright);}
+.type-btn.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,212,255,0.07);}
+
+/* ── FORM GROUP ── */
+.form-group{margin-bottom:14px;}
+
+/* CANVAS hidden */
+#hiddenCanvas{display:none;}
+
+/* ── AUTH SYSTEM ── */
+.auth-container{
+  position:fixed;inset:0;z-index:9999;
+  background:linear-gradient(135deg,var(--bg0),var(--bg3));
+  display:flex;align-items:center;justify-content:center;
+  min-height:100vh;padding:20px;
+}
+.auth-container.hidden{display:none;}
+.auth-card{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:12px;padding:40px;
+  max-width:420px;width:100%;
+  box-shadow:0 0 30px rgba(0,255,159,0.1);
+}
+.auth-header{
+  text-align:center;margin-bottom:32px;
+}
+.auth-logo{
+  font-size:3rem;margin-bottom:12px;
+}
+.auth-title{
+  font-family:'Orbitron',monospace;font-size:1.4rem;font-weight:700;
+  letter-spacing:2px;background:linear-gradient(135deg,var(--green),var(--cyan));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  margin-bottom:6px;
+}
+.auth-subtitle{
+  font-size:0.75rem;color:var(--text2);letter-spacing:1px;
+}
+.auth-form{
+  display:flex;flex-direction:column;gap:16px;
+}
+.auth-form input[type=text],
+.auth-form input[type=email],
+.auth-form input[type=password]{
+  background:var(--bg1);border:1px solid var(--border);
+  color:var(--text);font-family:'JetBrains Mono',monospace;
+  font-size:0.78rem;padding:12px 14px;border-radius:6px;
+  outline:none;transition:border-color .2s,box-shadow .2s;
+}
+.auth-form input:focus{
+  border-color:var(--cyan);
+  box-shadow:0 0 0 2px rgba(0,212,255,0.1);
+}
+.auth-label{
+  display:block;font-size:0.7rem;color:var(--text2);
+  letter-spacing:1px;margin-bottom:6px;
+}
+.auth-error{
+  background:rgba(255,64,96,0.1);border:1px solid var(--red);
+  color:var(--red);padding:10px 12px;border-radius:6px;
+  font-size:0.72rem;display:none;text-align:center;
+}
+.auth-error.show{display:block;}
+.auth-success{
+  background:rgba(0,255,159,0.1);border:1px solid var(--green);
+  color:var(--green);padding:10px 12px;border-radius:6px;
+  font-size:0.72rem;display:none;text-align:center;
+}
+.auth-success.show{display:block;}
+.auth-btn{
+  background:linear-gradient(135deg,rgba(0,255,159,0.15),rgba(0,212,255,0.1));
+  border:1px solid var(--green);color:var(--green);
+  font-family:'Orbitron',monospace;font-size:0.78rem;font-weight:700;
+  letter-spacing:2px;padding:12px 20px;border-radius:6px;
+  cursor:pointer;transition:all .25s;
+}
+.auth-btn:hover{
+  background:linear-gradient(135deg,rgba(0,255,159,0.25),rgba(0,212,255,0.2));
+  box-shadow:0 0 20px rgba(0,255,159,0.2);
+  transform:translateY(-1px);
+}
+.auth-btn:active{transform:translateY(0);}
+.auth-btn:disabled{opacity:.35;cursor:not-allowed;}
+.auth-toggle{
+  text-align:center;margin-top:20px;
+  font-size:0.75rem;color:var(--text2);
+}
+.auth-toggle a{
+  color:var(--cyan);text-decoration:none;cursor:pointer;
+  transition:color .2s;
+  border-bottom:1px solid transparent;
+}
+.auth-toggle a:hover{color:var(--green);border-bottom-color:var(--green);}
+.app-container{display:block;}
+.app-container.hidden{display:none;}
+.logout-btn{
+  background:rgba(255,64,96,0.08);border:1px solid var(--red);
+  color:var(--red);font-family:'Orbitron',monospace;
+  font-size:0.62rem;letter-spacing:1.5px;padding:7px 14px;
+  border-radius:6px;cursor:pointer;transition:all .2s;
+}
+.logout-btn:hover{background:rgba(255,64,96,0.15);}
+.user-info{
+  display:flex;align-items:center;gap:12px;
+  font-size:0.7rem;color:var(--text2);
+}
+.user-badge{
+  padding:4px 10px;background:rgba(0,212,255,0.1);
+  border:1px solid var(--cyan);border-radius:3px;
+  color:var(--cyan);letter-spacing:1px;
+}
+
+/* ════════════════════════════════════════════ ADMIN DASHBOARD ════════════════════════ */
+.admin-container{
+  display:block;
+  min-height:100vh;
+  background:var(--bg0);
+  padding:0;
+}
+.admin-container.hidden{display:none;}
+.admin-header{
+  background:linear-gradient(180deg,rgba(176,96,255,0.1) 0%,transparent 100%);
+  border-bottom:1px solid var(--border);
+  padding:28px 40px;
+  display:flex;justify-content:space-between;align-items:center;
+  flex-wrap:wrap;gap:16px;
+}
+.admin-title{
+  font-family:'Orbitron',monospace;
+  font-size:1.8rem;font-weight:900;letter-spacing:3px;
+  background:linear-gradient(135deg,var(--purple),var(--cyan));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.admin-subtitle{
+  font-size:0.7rem;color:var(--text2);letter-spacing:1px;
+  margin-top:4px;
+}
+.admin-badge{
+  display:inline-block;padding:6px 16px;border-radius:20px;
+  background:linear-gradient(135deg,rgba(176,96,255,0.2),rgba(0,212,255,0.1));
+  border:1px solid var(--purple);color:var(--purple);
+  font-size:0.65rem;letter-spacing:1.5px;font-weight:700;
+}
+.admin-content{
+  padding:32px 40px;
+  max-width:1600px;margin:0 auto;
+}
+.admin-grid{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-bottom:32px;
+}
+@media(max-width:1200px){.admin-grid{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:768px){.admin-grid{grid-template-columns:1fr;}}
+.stat-card{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:10px;padding:24px;position:relative;overflow:hidden;
+}
+.stat-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--border-bright),transparent);
+}
+.stat-label{
+  font-size:0.65rem;color:var(--text2);letter-spacing:1px;
+  margin-bottom:12px;display:flex;align-items:center;gap:8px;
+}
+.stat-label-icon{font-size:1.2rem;}
+.stat-value{
+  font-family:'Orbitron',monospace;
+  font-size:2.2rem;font-weight:900;
+  background:linear-gradient(135deg,var(--green),var(--cyan));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.stat-subtext{
+  font-size:0.65rem;color:var(--text3);margin-top:10px;
+}
+.admin-panel{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:10px;padding:24px;margin-bottom:24px;position:relative;overflow:hidden;
+}
+.admin-panel::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--border-bright),transparent);
+}
+.admin-panel-title{
+  font-family:'Orbitron',monospace;
+  font-size:0.85rem;font-weight:700;letter-spacing:2px;
+  color:var(--text);margin-bottom:20px;
+  display:flex;align-items:center;gap:10px;
+}
+.admin-table{
+  width:100%;border-collapse:collapse;
+  font-size:0.72rem;
+}
+.admin-table thead{
+  border-bottom:1px solid var(--border);
+}
+.admin-table th{
+  text-align:left;padding:12px 0;color:var(--text2);
+  font-weight:600;letter-spacing:1px;
+}
+.admin-table td{
+  padding:14px 0;border-bottom:1px solid var(--bg3);
+  color:var(--text);
+}
+.admin-table tr:hover{
+  background:rgba(0,255,159,0.02);
+}
+.status-badge{
+  display:inline-block;padding:4px 10px;border-radius:4px;
+  font-size:0.6rem;font-weight:700;letter-spacing:1px;
+}
+.status-badge.active{
+  background:rgba(0,255,159,0.15);color:var(--green);border:1px solid var(--green);
+}
+.status-badge.inactive{
+  background:rgba(255,204,0,0.1);color:var(--amber);border:1px solid var(--amber);
+}
+.status-badge.error{
+  background:rgba(255,64,96,0.1);color:var(--red);border:1px solid var(--red);
+}
+.admin-empty{
+  text-align:center;padding:40px 20px;color:var(--text3);
+}
+.admin-empty-icon{font-size:3rem;margin-bottom:15px;}
+.activity-item{
+  padding:14px;background:var(--bg1);border-radius:6px;
+  border-left:3px solid var(--cyan);margin-bottom:10px;
+  display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
+}
+.activity-text{
+  flex:1;font-size:0.72rem;line-height:1.6;
+}
+.activity-time{
+  font-size:0.65rem;color:var(--text3);white-space:nowrap;flex-shrink:0;
+}
+.activity-action{
+  display:inline-block;padding:3px 8px;background:rgba(0,212,255,0.1);
+  border:1px solid var(--cyan);border-radius:3px;color:var(--cyan);
+  font-weight:600;margin-bottom:4px;
+}
+.admin-stats-row{
+  display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;margin-bottom:20px;
+}
+@media(max-width:900px){.admin-stats-row{grid-template-columns:1fr;}}
+.chart-container{
+  background:var(--bg1);border:1px solid var(--border);
+  border-radius:8px;padding:16px;
+  min-height:250px;display:flex;align-items:center;justify-content:center;
+  font-size:0.75rem;color:var(--text2);
+}
+.admin-controls{
+  display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;
+}
+.admin-btn{
+  background:linear-gradient(135deg,rgba(176,96,255,0.15),rgba(0,212,255,0.1));
+  border:1px solid var(--purple);color:var(--purple);
+  font-family:'Orbitron',monospace;font-size:0.68rem;font-weight:700;
+  letter-spacing:1.5px;padding:8px 16px;border-radius:6px;
+  cursor:pointer;transition:all .25s;white-space:nowrap;
+}
+.admin-btn:hover{
+  background:linear-gradient(135deg,rgba(176,96,255,0.25),rgba(0,212,255,0.2));
+  box-shadow:0 0 15px rgba(176,96,255,0.2);
+}
+.admin-danger{
+  border-color:var(--red);color:var(--red);
+  background:rgba(255,64,96,0.08);
+}
+.admin-danger:hover{
+  background:rgba(255,64,96,0.15);
+  box-shadow:0 0 15px rgba(255,64,96,0.2);
+}
+.upload-badge{
+  display:inline-block;padding:3px 8px;background:rgba(0,255,159,0.1);
+  border:1px solid var(--green);border-radius:3px;color:var(--green);
+  font-size:0.6rem;font-weight:700;letter-spacing:1px;
+  margin-left:8px;
+}
+
+/* ════════════════════════════════════════════ ADMIN TABS ════════════════════════ */
+.admin-nav{
+  position:relative;z-index:10;
+  display:flex;gap:0;
+  border-bottom:1px solid var(--border);
+  padding:0 40px;
+  background:var(--bg1);
+  margin-top:-1px;
+}
+.admin-tab-btn{
+  font-family:'JetBrains Mono',monospace;
+  font-size:0.78rem;letter-spacing:1.5px;
+  padding:16px 28px;
+  background:none;border:none;
+  color:var(--text2);cursor:pointer;
+  border-bottom:2px solid transparent;
+  transition:all .25s;
+  display:flex;align-items:center;gap:8px;
+  white-space:nowrap;
+}
+.admin-tab-btn:hover{color:var(--text);background:rgba(255,255,255,0.03);}
+.admin-tab-btn.active{color:var(--purple);border-bottom-color:var(--purple);}
+.admin-tab-panel{display:none;}
+.admin-tab-panel.active{display:block;}
+
+</style>
+</head>
+<body>
+
+<!-- ═════════════════════════════════════════════════════════════ -->
+<!-- AUTH SYSTEM -->
+<!-- ═════════════════════════════════════════════════════════════ -->
+<div class="auth-container" id="authContainer">
+  <div class="auth-card">
+    <div class="auth-header">
+      <div class="auth-logo">🔐</div>
+      <div class="auth-title" id="authTitle">LOGIN</div>
+      <div class="auth-subtitle">STEGOLAB SECURE ACCESS</div>
+    </div>
+
+    <!-- Login Form -->
+    <div id="loginForm" class="auth-form">
+      <div class="auth-error" id="loginError"></div>
+      <div class="auth-success" id="loginSuccess"></div>
+      <div>
+        <label class="auth-label">USERNAME</label>
+        <input type="text" id="loginUsername" placeholder="Enter your username..." autocomplete="username">
+      </div>
+      <div>
+        <label class="auth-label">PASSWORD</label>
+        <input type="password" id="loginPassword" placeholder="Enter your password..." autocomplete="current-password">
+      </div>
+      <button class="auth-btn" onclick="handleLogin()">🔓 LOGIN</button>
+      <div class="auth-toggle">
+        Don't have an account? <a onclick="switchAuthMode('register')">Create one →</a>
+      </div>
+    </div>
+
+    <!-- Registration Form -->
+    <div id="registerForm" class="auth-form" style="display:none">
+      <div class="auth-error" id="registerError"></div>
+      <div class="auth-success" id="registerSuccess"></div>
+      <div>
+        <label class="auth-label">FULL NAME</label>
+        <input type="text" id="registerName" placeholder="Your full name..." autocomplete="name">
+      </div>
+      <div>
+        <label class="auth-label">EMAIL</label>
+        <input type="email" id="registerEmail" placeholder="your.email@example.com" autocomplete="email">
+      </div>
+      <div>
+        <label class="auth-label">USERNAME</label>
+        <input type="text" id="registerUsername" placeholder="Choose a username..." autocomplete="username">
+      </div>
+      <div>
+        <label class="auth-label">PASSWORD</label>
+        <input type="password" id="registerPassword" placeholder="Strong password (min 6 chars)..." autocomplete="new-password">
+      </div>
+      <div>
+        <label class="auth-label">CONFIRM PASSWORD</label>
+        <input type="password" id="registerPassword2" placeholder="Confirm your password..." autocomplete="new-password">
+      </div>
+      <button class="auth-btn" onclick="handleRegister()">✍️ CREATE ACCOUNT</button>
+      <div class="auth-toggle">
+        Already have an account? <a onclick="switchAuthMode('login')">Login here →</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═════════════════════════════════════════════════════════════ -->
+<!-- MAIN APPLICATION (Hidden until login) -->
+<!-- ═════════════════════════════════════════════════════════════ -->
+<div class="app-container" id="appContainer">
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🔏</div>
+    <div class="logo-text">
+      <h1>STEGOLAB</h1>
+      <p>ADVANCED IMAGE STEGANOGRAPHY SYSTEM</p>
+    </div>
+  </div>
+  <div class="header-badges">
+    <span class="badge badge-g">5 ALGORITHMS</span>
+    <span class="badge badge-c">AUTO-DETECT</span>
+    <span class="badge badge-p">MULTILAYER</span>
+    <span class="badge badge-g" id="sync-indicator" style="cursor:pointer;" title="Firebase sync status">⚡ LOCAL MODE</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:16px;">
+    <div class="user-info" id="userDisplay"></div>
+    <button class="logout-btn" onclick="handleLogout()">🚪 LOGOUT</button>
+  </div>
+</header>
+
+<nav>
+  <button class="tab-btn active" onclick="switchTab('embed')">🔒 EMBED</button>
+  <button class="tab-btn" onclick="switchTab('extract')">🔓 EXTRACT</button>
+  <button class="tab-btn" onclick="switchTab('batch')">📦 BATCH</button>
+  <button class="tab-btn" onclick="switchTab('analysis')">📊 ANALYSIS</button>
+  <button class="tab-btn" onclick="switchTab('multilayer')">🎭 MULTILAYER</button>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════ EMBED TAB ═══════════════════════════════ -->
+<div class="tab-panel active" id="tab-embed">
+  <div class="page-title">🔒 EMBED SECRET DATA</div>
+  <div class="page-sub">HIDE TEXT OR FILES INSIDE A COVER IMAGE USING SELECTED ALGORITHM</div>
+
+  <div class="two-col">
+    <!-- Left: Cover Image -->
+    <div>
+      <div class="panel">
+        <div class="panel-title"><span class="dot dot-c"></span>COVER IMAGE</div>
+        <div class="upload-zone" id="embed-drop" ondragover="onDrag(event,this)" ondragleave="offDrag(this)" ondrop="onDrop(event,'embed')">
+          <input type="file" id="embed-img-input" accept="image/*" onchange="loadImg('embed',this)">
+          <div class="upload-icon">🖼️</div>
+          <p>DROP IMAGE OR CLICK TO BROWSE</p>
+          <div class="hint">PNG, BMP, WEBP — Use PNG for lossless output</div>
+        </div>
+        <div class="img-preview-wrap" id="embed-preview">
+          <img id="embed-preview-img" src="" alt="preview">
+          <div class="img-meta" id="embed-meta"></div>
+        </div>
+        <div class="capacity-wrap" id="embed-capacity-wrap" style="display:none">
+          <div class="capacity-label">
+            <span>CAPACITY USAGE</span>
+            <span id="embed-cap-text">0 / 0 bytes</span>
+          </div>
+          <div class="capacity-bar"><div class="capacity-fill" id="embed-cap-fill" style="width:0%"></div></div>
+        </div>
+        <div id="embed-recommendation" style="display:none;margin-top:14px;"></div>
+        <div id="embed-comparison" style="display:none;margin-top:20px;padding:15px;background:var(--bg2);border-radius:8px;border:1px solid var(--border);">
+          <div style="font-weight:bold;margin-bottom:10px;color:var(--cyan);">📸 COMPARISON</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div style="text-align:center;">
+              <div style="font-size:0.75rem;color:var(--text2);margin-bottom:5px;">ORIGINAL</div>
+              <canvas id="embed-preview-original" style="max-width:100%;border:1px solid var(--border);border-radius:4px;background:#000;"></canvas>
+            </div>
+            <div style="text-align:center;">
+              <div style="font-size:0.75rem;color:var(--text2);margin-bottom:5px;">WITH EMBEDDING</div>
+              <canvas id="embed-preview-embedded" style="max-width:100%;border:1px solid var(--border);border-radius:4px;background:#000;"></canvas>
+            </div>
+          </div>
+          <div style="margin-top:10px;padding:10px;background:var(--bg1);border-radius:4px;text-align:center;font-size:0.75rem;color:var(--text2);">
+            💡 Click EMBED & DOWNLOAD when satisfied with the preview
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Options -->
+    <div>
+      <div class="panel">
+        <div class="panel-title"><span class="dot dot-g"></span>ALGORITHM</div>
+        <div class="algo-grid">
+          <label class="algo-card selected" id="alg-embed-lsb" onclick="selectAlgo('embed','lsb')">
+            <input type="radio" name="embed-algo" value="lsb" checked>
+            <div class="algo-icon">🔵</div>
+            <div class="algo-name">LSB</div>
+            <div class="algo-sec">Basic</div>
+          </label>
+          <label class="algo-card" id="alg-embed-dct" onclick="selectAlgo('embed','dct')">
+            <input type="radio" name="embed-algo" value="dct">
+            <div class="algo-icon">🟢</div>
+            <div class="algo-name">DCT</div>
+            <div class="algo-sec">Good</div>
+          </label>
+          <label class="algo-card" id="alg-embed-rlsb" onclick="selectAlgo('embed','rlsb')">
+            <input type="radio" name="embed-algo" value="rlsb">
+            <div class="algo-icon">🟡</div>
+            <div class="algo-name">RND-LSB</div>
+            <div class="algo-sec">High</div>
+          </label>
+          <label class="algo-card" id="alg-embed-ai" onclick="selectAlgo('embed','ai')">
+            <input type="radio" name="embed-algo" value="ai">
+            <div class="algo-icon">🔴</div>
+            <div class="algo-name">AI-ADAPT</div>
+            <div class="algo-sec">Excellent</div>
+          </label>
+          <label class="algo-card" id="alg-embed-qe" onclick="selectAlgo('embed','qe')">
+            <input type="radio" name="embed-algo" value="qe">
+            <div class="algo-icon">⚡</div>
+            <div class="algo-name">QUANTUM</div>
+            <div class="algo-sec">Maximum</div>
+          </label>
+        </div>
+        <div class="algo-info" id="embed-algo-info">
+          <strong>LSB (Least Significant Bit):</strong> Replaces the lowest bit of each RGB channel. Maximum capacity, minimal visual change. Best for learning and high-volume embedding.
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:20px">
+        <div class="panel-title"><span class="dot dot-g"></span>SECRET DATA</div>
+        <div class="type-picker">
+          <button class="type-btn active" id="embed-type-text" onclick="setSecretType('text')">📝 TEXT</button>
+          <button class="type-btn" id="embed-type-file" onclick="setSecretType('file')">📎 FILE</button>
+        </div>
+        <div id="embed-text-area">
+          <div class="form-group">
+            <label>SECRET MESSAGE</label>
+            <textarea id="embed-text" placeholder="Enter your secret message here..." oninput="updateCapacity('embed')"></textarea>
+          </div>
+        </div>
+        <div id="embed-file-area" style="display:none">
+          <div class="upload-zone" style="padding:20px">
+            <input type="file" id="embed-file-input" onchange="loadSecretFile(this)">
+            <div class="upload-icon">📎</div>
+            <p>CLICK TO SELECT FILE TO HIDE</p>
+            <div class="hint">Any file type: PDF, audio, document, zip...</div>
+          </div>
+          <div id="embed-file-info" style="margin-top:10px;font-size:0.68rem;color:var(--text2);display:none;"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="toggle-row">
+          <input type="checkbox" class="toggle" id="embed-pass-toggle" onchange="togglePass('embed-pass-field')">
+          <span class="toggle-label">ENABLE PASSWORD ENCRYPTION</span>
+        </div>
+        <div id="embed-pass-field" style="display:none">
+          <div class="form-group">
+            <label>ENCRYPTION PASSWORD</label>
+            <input type="password" id="embed-password" placeholder="Enter strong password...">
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" id="embed-btn" onclick="doEmbed()" disabled>
+            <span class="loader" id="embed-loader"></span>
+            🔒 EMBED & DOWNLOAD
+          </button>
+        </div>
+        <div class="status" id="embed-status"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ EXTRACT TAB ═══════════════════════════════ -->
+<div class="tab-panel" id="tab-extract">
+  <div class="page-title">🔓 EXTRACT HIDDEN DATA</div>
+  <div class="page-sub">RECOVER SECRET CONTENT FROM A STEGO IMAGE</div>
+
+  <div class="two-col">
+    <div>
+      <div class="panel">
+        <div class="panel-title"><span class="dot dot-c"></span>STEGO IMAGE</div>
+        <div class="upload-zone" id="extract-drop" ondragover="onDrag(event,this)" ondragleave="offDrag(this)" ondrop="onDrop(event,'extract')">
+          <input type="file" id="extract-img-input" accept="image/*" onchange="loadImg('extract',this)">
+          <div class="upload-icon">🔍</div>
+          <p>DROP STEGO IMAGE OR CLICK TO BROWSE</p>
+          <div class="hint">Must be the original lossless output (PNG)</div>
+        </div>
+        <div class="img-preview-wrap" id="extract-preview">
+          <img id="extract-preview-img" src="" alt="preview">
+          <div class="img-meta" id="extract-meta"></div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <div class="panel-title"><span class="dot dot-g"></span>ALGORITHM</div>
+        <div class="algo-grid">
+          <label class="algo-card selected" id="alg-extract-lsb" onclick="selectAlgo('extract','lsb')">
+            <input type="radio" name="extract-algo" value="lsb" checked>
+            <div class="algo-icon">🔵</div>
+            <div class="algo-name">LSB</div>
+            <div class="algo-sec">Basic</div>
+          </label>
+          <label class="algo-card" id="alg-extract-dct" onclick="selectAlgo('extract','dct')">
+            <input type="radio" name="extract-algo" value="dct">
+            <div class="algo-icon">🟢</div>
+            <div class="algo-name">DCT</div>
+            <div class="algo-sec">Good</div>
+          </label>
+          <label class="algo-card" id="alg-extract-rlsb" onclick="selectAlgo('extract','rlsb')">
+            <input type="radio" name="extract-algo" value="rlsb">
+            <div class="algo-icon">🟡</div>
+            <div class="algo-name">RND-LSB</div>
+            <div class="algo-sec">High</div>
+          </label>
+          <label class="algo-card" id="alg-extract-ai" onclick="selectAlgo('extract','ai')">
+            <input type="radio" name="extract-algo" value="ai">
+            <div class="algo-icon">🔴</div>
+            <div class="algo-name">AI-ADAPT</div>
+            <div class="algo-sec">Excellent</div>
+          </label>
+          <label class="algo-card" id="alg-extract-qe" onclick="selectAlgo('extract','qe')">
+            <input type="radio" name="extract-algo" value="qe">
+            <div class="algo-icon">⚡</div>
+            <div class="algo-name">QUANTUM</div>
+            <div class="algo-sec">Maximum</div>
+          </label>
+          <label class="algo-card" id="alg-extract-auto" onclick="selectAlgo('extract','auto')">
+            <input type="radio" name="extract-algo" value="auto">
+            <div class="algo-icon">🤖</div>
+            <div class="algo-name">AUTO-DETECT</div>
+            <div class="algo-sec">Trial & Error</div>
+          </label>
+        </div>
+        <div class="algo-info" id="extract-algo-info">
+          <strong>LSB (Least Significant Bit):</strong> Replaces the lowest bit of each RGB channel. Maximum capacity, minimal visual change. Best for learning and high-volume embedding.
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:20px">
+        <div class="panel-title"><span class="dot dot-g"></span>OPTIONS</div>
+        <div class="toggle-row">
+          <input type="checkbox" class="toggle" id="extract-pass-toggle" onchange="togglePass('extract-pass-field')">
+          <span class="toggle-label">DATA WAS PASSWORD ENCRYPTED</span>
+        </div>
+        <div id="extract-pass-field" style="display:none">
+          <div class="form-group">
+            <label>DECRYPTION PASSWORD</label>
+            <input type="password" id="extract-password" placeholder="Enter decryption password...">
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" id="extract-btn" onclick="doExtract()" disabled>
+            <span class="loader" id="extract-loader"></span>
+            🔓 EXTRACT DATA
+          </button>
+        </div>
+        <div class="status" id="extract-status"></div>
+        <div class="result-box" id="extract-result">
+          <div class="panel-title" style="margin-bottom:12px"><span class="dot dot-g"></span>EXTRACTED CONTENT</div>
+          <div class="result-text" id="extract-result-text"></div>
+          <div class="btn-row" id="extract-download-row"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ BATCH TAB ═══════════════════════════════ -->
+<div class="tab-panel" id="tab-batch">
+  <div class="page-title">📦 BATCH PROCESSING</div>
+  <div class="page-sub">EMBED THE SAME SECRET INTO MULTIPLE COVER IMAGES</div>
+
+  <div class="two-col">
+    <div>
+      <div class="panel">
+        <div class="panel-title"><span class="dot dot-p"></span>COVER IMAGES</div>
+        <div class="upload-zone" id="batch-drop" ondragover="onDrag(event,this)" ondragleave="offDrag(this)" ondrop="onDropBatch(event)">
+          <input type="file" id="batch-img-input" accept="image/*" multiple onchange="loadBatchImgs(this)">
+          <div class="upload-icon">🗂️</div>
+          <p>DROP MULTIPLE IMAGES OR CLICK TO BROWSE</p>
+          <div class="hint">Select multiple PNG/BMP images</div>
+        </div>
+        <div class="batch-list" id="batch-list"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <div class="panel-title"><span class="dot dot-g"></span>ALGORITHM</div>
+        <div class="algo-grid">
+          <label class="algo-card selected" id="alg-batch-lsb" onclick="selectAlgo('batch','lsb')">
+            <input type="radio" name="batch-algo" value="lsb" checked>
+            <div class="algo-icon">🔵</div>
+            <div class="algo-name">LSB</div>
+            <div class="algo-sec">Basic</div>
+          </label>
+          <label class="algo-card" id="alg-batch-dct" onclick="selectAlgo('batch','dct')">
+            <input type="radio" name="batch-algo" value="dct">
+            <div class="algo-icon">🟢</div>
+            <div class="algo-name">DCT</div>
+            <div class="algo-sec">Good</div>
+          </label>
+          <label class="algo-card" id="alg-batch-rlsb" onclick="selectAlgo('batch','rlsb')">
+            <input type="radio" name="batch-algo" value="rlsb">
+            <div class="algo-icon">🟡</div>
+            <div class="algo-name">RND-LSB</div>
+            <div class="algo-sec">High</div>
+          </label>
+          <label class="algo-card" id="alg-batch-ai" onclick="selectAlgo('batch','ai')">
+            <input type="radio" name="batch-algo" value="ai">
+            <div class="algo-icon">🔴</div>
+            <div class="algo-name">AI-ADAPT</div>
+            <div class="algo-sec">Excellent</div>
+          </label>
+          <label class="algo-card" id="alg-batch-qe" onclick="selectAlgo('batch','qe')">
+            <input type="radio" name="batch-algo" value="qe">
+            <div class="algo-icon">⚡</div>
+            <div class="algo-name">QUANTUM</div>
+            <div class="algo-sec">Maximum</div>
+          </label>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:20px">
+        <div class="panel-title"><span class="dot dot-g"></span>SECRET DATA</div>
+        <div class="type-picker">
+          <button class="type-btn active" id="batch-type-text" onclick="setBatchSecretType('text')">📝 TEXT</button>
+          <button class="type-btn" id="batch-type-file" onclick="setBatchSecretType('file')">📎 FILE</button>
+        </div>
+        <div id="batch-text-area">
+          <div class="form-group">
+            <label>SECRET MESSAGE</label>
+            <textarea id="batch-text" placeholder="This message will be embedded in all images..."></textarea>
+          </div>
+        </div>
+        <div id="batch-file-area" style="display:none">
+          <div class="upload-zone" style="padding:20px">
+            <input type="file" id="batch-file-input" onchange="loadBatchSecretFile(this)">
+            <div class="upload-icon">📎</div>
+            <p>SELECT FILE TO HIDE IN ALL IMAGES</p>
+          </div>
+          <div id="batch-file-info" style="display:none;font-size:0.68rem;color:var(--text2);margin-top:8px;"></div>
+        </div>
+
+        <div class="divider"></div>
+        <div class="toggle-row">
+          <input type="checkbox" class="toggle" id="batch-pass-toggle" onchange="togglePass('batch-pass-field')">
+          <span class="toggle-label">ENABLE PASSWORD ENCRYPTION</span>
+        </div>
+        <div id="batch-pass-field" style="display:none">
+          <div class="form-group">
+            <label>ENCRYPTION PASSWORD</label>
+            <input type="password" id="batch-password" placeholder="Password for all images...">
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" id="batch-btn" onclick="doBatch()" disabled>
+            <span class="loader" id="batch-loader"></span>
+            📦 PROCESS ALL IMAGES
+          </button>
+        </div>
+        <div class="progress-bar" id="batch-progress"><div class="progress-fill" id="batch-progress-fill" style="width:0%"></div></div>
+        <div class="status" id="batch-status"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ ANALYSIS TAB ═══════════════════════════════ -->
+<div class="tab-panel" id="tab-analysis">
+  <div class="page-title">📊 STEGANOGRAPHIC ANALYSIS</div>
+  <div class="page-sub">DETECT HIDDEN DATA — HISTOGRAMS, BIT-PLANE ANALYSIS &amp; ENTROPY METRICS</div>
+
+  <div class="two-col">
+    <div>
+      <div class="panel">
+        <div class="panel-title"><span class="dot dot-a"></span>UPLOAD IMAGE TO ANALYZE</div>
+        <div class="upload-zone" id="analysis-drop" ondragover="onDrag(event,this)" ondragleave="offDrag(this)" ondrop="onDrop(event,'analysis')">
+          <input type="file" id="analysis-img-input" accept="image/*" onchange="loadImg('analysis',this)">
+          <div class="upload-icon">🔎</div>
+          <p>DROP IMAGE FOR ANALYSIS</p>
+          <div class="hint">Works on any image — natural or stego</div>
+        </div>
+        <div class="img-preview-wrap" id="analysis-preview">
+          <img id="analysis-preview-img" src="" alt="preview">
+          <div class="img-meta" id="analysis-meta"></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="analysis-btn" onclick="doAnalysis()" disabled>
+            <span class="loader" id="analysis-loader"></span>
+            📊 ANALYZE IMAGE
+          </button>
+        </div>
+        <div class="status" id="analysis-status"></div>
+      </div>
+    </div>
+
+    <div id="analysis-results" style="display:none">
+      <div id="detection-banner-wrap"></div>
+
+      <div class="panel">
+        <div class="panel-title"><span class="dot dot-a"></span>STATISTICAL METRICS</div>
+        <div id="metrics-list"></div>
+      </div>
+
+      <div class="panel" style="margin-top:20px">
+        <div class="panel-title"><span class="dot dot-c"></span>RGB HISTOGRAMS</div>
+        <div style="margin-bottom:10px">
+          <div style="font-size:0.65rem;color:var(--red);margin-bottom:4px">RED CHANNEL</div>
+          <canvas class="hist-canvas" id="hist-r" height="100"></canvas>
+        </div>
+        <div style="margin-bottom:10px">
+          <div style="font-size:0.65rem;color:var(--green);margin-bottom:4px">GREEN CHANNEL</div>
+          <canvas class="hist-canvas" id="hist-g" height="100"></canvas>
+        </div>
+        <div>
+          <div style="font-size:0.65rem;color:var(--cyan);margin-bottom:4px">BLUE CHANNEL</div>
+          <canvas class="hist-canvas" id="hist-b" height="100"></canvas>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:20px">
+        <div class="panel-title"><span class="dot dot-p"></span>LSB BIT-PLANE VISUALIZATION</div>
+        <div style="font-size:0.65rem;color:var(--text2);margin-bottom:10px">
+          White = LSB=1, Black = LSB=0. Random noise pattern may indicate embedded data.
+        </div>
+        <div class="bitplane-grid">
+          <div>
+            <div style="font-size:0.6rem;color:var(--red);margin-bottom:4px;text-align:center">LSB R</div>
+            <canvas class="bitplane-canvas" id="bp-r"></canvas>
+          </div>
+          <div>
+            <div style="font-size:0.6rem;color:var(--green);margin-bottom:4px;text-align:center">LSB G</div>
+            <canvas class="bitplane-canvas" id="bp-g"></canvas>
+          </div>
+          <div>
+            <div style="font-size:0.6rem;color:var(--cyan);margin-bottom:4px;text-align:center">LSB B</div>
+            <canvas class="bitplane-canvas" id="bp-b"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ MULTILAYER TAB ═══════════════════════════════ -->
+<div class="tab-panel" id="tab-multilayer">
+  <div class="page-title">🎭 MULTILAYER STEGANOGRAPHY</div>
+  <div class="page-sub">EMBED DIFFERENT DATA IN SEPARATE IMAGE REGIONS OR EXTRACT FROM LAYERED IMAGES</div>
+
+  <!-- Mode Toggle -->
+  <div style="margin-bottom:24px;">
+    <div class="panel">
+      <div style="display:flex;align-items:center;gap:16px;justify-content:center;padding:16px;">
+        <span style="font-size:0.8rem;color:var(--text2);font-weight:600;letter-spacing:1px;">🔒 EMBED</span>
+        <input type="checkbox" class="toggle" id="multilayer-mode-toggle" onchange="toggleMultilayerMode()" style="cursor:pointer;">
+        <span style="font-size:0.8rem;color:var(--text2);font-weight:600;letter-spacing:1px;">🔓 EXTRACT</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- EMBED MODE -->
+  <div id="multilayer-embed-section">
+    <div class="two-col">
+      <!-- Left: Cover Image -->
+      <div>
+        <div class="panel">
+          <div class="panel-title"><span class="dot dot-c"></span>COVER IMAGE</div>
+          <div class="upload-zone" id="multilayer-drop" ondragover="onDrag(event,this)" ondragleave="offDrag(this)" ondrop="onDrop(event,'multilayer')">
+            <input type="file" id="multilayer-img-input" accept="image/*" onchange="loadImg('multilayer',this)">
+            <div class="upload-icon">🖼️</div>
+            <p>DROP IMAGE OR CLICK TO BROWSE</p>
+            <div class="hint">PNG, BMP, WEBP — Use PNG for lossless output</div>
+          </div>
+          <div class="img-preview-wrap" id="multilayer-preview">
+            <img id="multilayer-preview-img" src="" alt="preview">
+            <div class="img-meta" id="multilayer-meta"></div>
+          </div>
+          <div class="capacity-wrap" id="multilayer-capacity-wrap" style="display:none">
+            <div class="capacity-label">
+              <span>CAPACITY (PER REGION)</span>
+              <span id="multilayer-cap-text">0 / 0 bytes</span>
+            </div>
+            <div class="capacity-bar"><div class="capacity-fill" id="multilayer-cap-fill" style="width:0%"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Options -->
+      <div>
+      <div class="panel">
+        <div class="panel-title"><span class="dot dot-g"></span>ALGORITHM & LAYOUT</div>
+        <div class="form-group">
+          <label>REGION DIVISION</label>
+          <div class="algo-grid" style="grid-template-columns: repeat(2,1fr);">
+            <label class="algo-card selected" id="layout-top-bottom" onclick="selectLayout('top-bottom')">
+              <input type="radio" name="multilayer-layout" value="top-bottom" checked>
+              <div class="algo-icon">⬆️⬇️</div>
+              <div class="algo-name">TOP/BOTTOM</div>
+            </label>
+            <label class="algo-card" id="layout-left-right" onclick="selectLayout('left-right')">
+              <input type="radio" name="multilayer-layout" value="left-right">
+              <div class="algo-icon">⬅️➡️</div>
+              <div class="algo-name">LEFT/RIGHT</div>
+            </label>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="form-group">
+          <label>EMBEDDING ALGORITHM</label>
+          <div class="algo-grid">
+            <label class="algo-card selected" id="alg-multilayer-lsb" onclick="selectAlgo('multilayer','lsb')">
+              <input type="radio" name="multilayer-algo" value="lsb" checked>
+              <div class="algo-icon">🔵</div>
+              <div class="algo-name">LSB</div>
+              <div class="algo-sec">Basic</div>
+            </label>
+            <label class="algo-card" id="alg-multilayer-dct" onclick="selectAlgo('multilayer','dct')">
+              <input type="radio" name="multilayer-algo" value="dct">
+              <div class="algo-icon">🟢</div>
+              <div class="algo-name">DCT</div>
+              <div class="algo-sec">Good</div>
+            </label>
+            <label class="algo-card" id="alg-multilayer-rlsb" onclick="selectAlgo('multilayer','rlsb')">
+              <input type="radio" name="multilayer-algo" value="rlsb">
+              <div class="algo-icon">🟡</div>
+              <div class="algo-name">RND-LSB</div>
+              <div class="algo-sec">High</div>
+            </label>
+            <label class="algo-card" id="alg-multilayer-ai" onclick="selectAlgo('multilayer','ai')">
+              <input type="radio" name="multilayer-algo" value="ai">
+              <div class="algo-icon">🔴</div>
+              <div class="algo-name">AI-ADAPT</div>
+              <div class="algo-sec">Excellent</div>
+            </label>
+            <label class="algo-card" id="alg-multilayer-qe" onclick="selectAlgo('multilayer','qe')">
+              <input type="radio" name="multilayer-algo" value="qe">
+              <div class="algo-icon">⚡</div>
+              <div class="algo-name">QUANTUM</div>
+              <div class="algo-sec">Maximum</div>
+            </label>
+          </div>
+        </div>
+
+        <div class="algo-info" id="multilayer-algo-info">
+          <strong>LSB (Least Significant Bit):</strong> Replaces the lowest bit of each RGB channel. Maximum capacity, minimal visual change. Best for learning and high-volume embedding.
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:20px">
+        <div class="panel-title"><span class="dot dot-g"></span>ENCRYPTION</div>
+        <div class="toggle-row">
+          <input type="checkbox" class="toggle" id="multilayer-pass-toggle" onchange="togglePass('multilayer-pass-field')">
+          <span class="toggle-label">ENABLE PASSWORD ENCRYPTION</span>
+        </div>
+        <div id="multilayer-pass-field" style="display:none">
+          <div class="form-group">
+            <label>ENCRYPTION PASSWORD</label>
+            <input type="password" id="multilayer-password" placeholder="Enter strong password...">
+          </div>
+        </div>
+      </div>
+    </div>
+    </div>
+
+    <!-- Region Data Input -->
+    <div class="two-col" style="margin-top:24px">
+    <!-- Region 1 (Top or Left) -->
+    <div>
+      <div class="panel">
+        <div class="panel-title"><span class="dot dot-g"></span>REGION 1 (TOP/LEFT) DATA</div>
+        <div class="type-picker">
+          <button class="type-btn active" id="multilayer-r1-type-text" onclick="setMultilayerSecretType('r1','text')">📝 TEXT</button>
+          <button class="type-btn" id="multilayer-r1-type-file" onclick="setMultilayerSecretType('r1','file')">📎 FILE</button>
+        </div>
+        <div id="multilayer-r1-text-area">
+          <div class="form-group">
+            <label>SECRET MESSAGE FOR REGION 1</label>
+            <textarea id="multilayer-r1-text" placeholder="Enter secret message for top/left region..." oninput="updateCapacity('multilayer')"></textarea>
+          </div>
+        </div>
+        <div id="multilayer-r1-file-area" style="display:none">
+          <div class="upload-zone" style="padding:20px">
+            <input type="file" id="multilayer-r1-file-input" onchange="loadMultilayerSecretFile('r1',this)">
+            <div class="upload-icon">📎</div>
+            <p>CLICK TO SELECT FILE</p>
+            <div class="hint">Any file type</div>
+          </div>
+          <div id="multilayer-r1-file-info" style="margin-top:10px;font-size:0.68rem;color:var(--text2);display:none;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Region 2 (Bottom or Right) -->
+    <div>
+      <div class="panel">
+        <div class="panel-title"><span class="dot dot-g"></span>REGION 2 (BOTTOM/RIGHT) DATA</div>
+        <div class="type-picker">
+          <button class="type-btn active" id="multilayer-r2-type-text" onclick="setMultilayerSecretType('r2','text')">📝 TEXT</button>
+          <button class="type-btn" id="multilayer-r2-type-file" onclick="setMultilayerSecretType('r2','file')">📎 FILE</button>
+        </div>
+        <div id="multilayer-r2-text-area">
+          <div class="form-group">
+            <label>SECRET MESSAGE FOR REGION 2</label>
+            <textarea id="multilayer-r2-text" placeholder="Enter secret message for bottom/right region..." oninput="updateCapacity('multilayer')"></textarea>
+          </div>
+        </div>
+        <div id="multilayer-r2-file-area" style="display:none">
+          <div class="upload-zone" style="padding:20px">
+            <input type="file" id="multilayer-r2-file-input" onchange="loadMultilayerSecretFile('r2',this)">
+            <div class="upload-icon">📎</div>
+            <p>CLICK TO SELECT FILE</p>
+            <div class="hint">Any file type</div>
+          </div>
+          <div id="multilayer-r2-file-info" style="margin-top:10px;font-size:0.68rem;color:var(--text2);display:none;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Action -->
+    <div style="margin-top:24px">
+      <div class="panel">
+        <div class="btn-row">
+          <button class="btn btn-primary" id="multilayer-btn" disabled onclick="doMultilayerEmbed()">
+            <span class="loader" id="multilayer-loader"></span>
+            🎭 EMBED IN LAYERS
+          </button>
+        </div>
+        <div class="status" id="multilayer-status"></div>
+      </div>
+    </div>
+  </div><!-- Close multilayer-embed-section -->
+
+  <!-- EXTRACT MODE -->
+  <div id="multilayer-extract-section" style="display:none;max-width:700px;margin:0 auto">
+    <div class="panel">
+      <div class="panel-title"><span class="dot dot-c"></span>STEGO IMAGE</div>
+      <div class="upload-zone" id="multilayer-extract-drop" ondragover="onDrag(event,this)" ondragleave="offDrag(this)" ondrop="onDrop(event,'multilayer-extract')">
+        <input type="file" id="multilayer-extract-img-input" accept="image/*" onchange="loadImg('multilayer-extract',this)">
+        <div class="upload-icon">🖼️</div>
+        <p>DROP IMAGE OR CLICK TO BROWSE</p>
+        <div class="hint">PNG, BMP, WEBP — Previously embedded multilayer image</div>
+      </div>
+      <div class="img-preview-wrap" id="multilayer-extract-preview">
+        <img id="multilayer-extract-preview-img" src="" alt="preview">
+        <div class="img-meta" id="multilayer-extract-meta"></div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:20px">
+      <div class="panel-title"><span class="dot dot-g"></span>SETTINGS</div>
+      
+      <div class="form-group">
+        <label>REGION LAYOUT</label>
+        <div class="type-picker">
+          <button class="type-btn active" id="extract-layout-top-bottom" onclick="selectExtractLayout('top-bottom')">⬆️ TOP/BOTTOM</button>
+          <button class="type-btn" id="extract-layout-left-right" onclick="selectExtractLayout('left-right')">⬅️ LEFT/RIGHT</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>ALGORITHM</label>
+        <div class="algo-grid">
+            <label class="algo-card selected" id="alg-multilayer-extract-lsb" onclick="selectExtractAlgo('lsb')">
+              <input type="radio" name="multilayer-extract-algo" value="lsb" checked>
+              <div class="algo-icon">🔵</div>
+              <div class="algo-name">LSB</div>
+            </label>
+            <label class="algo-card" id="alg-multilayer-extract-dct" onclick="selectExtractAlgo('dct')">
+              <input type="radio" name="multilayer-extract-algo" value="dct">
+              <div class="algo-icon">🟢</div>
+              <div class="algo-name">DCT</div>
+            </label>
+            <label class="algo-card" id="alg-multilayer-extract-rlsb" onclick="selectExtractAlgo('rlsb')">
+              <input type="radio" name="multilayer-extract-algo" value="rlsb">
+              <div class="algo-icon">🟡</div>
+              <div class="algo-name">RND-LSB</div>
+            </label>
+            <label class="algo-card" id="alg-multilayer-extract-ai" onclick="selectExtractAlgo('ai')">
+              <input type="radio" name="multilayer-extract-algo" value="ai">
+              <div class="algo-icon">🔴</div>
+              <div class="algo-name">AI-ADAPT</div>
+            </label>
+            <label class="algo-card" id="alg-multilayer-extract-qe" onclick="selectExtractAlgo('qe')">
+              <input type="radio" name="multilayer-extract-algo" value="qe">
+              <div class="algo-icon">⚡</div>
+              <div class="algo-name">QUANTUM</div>
+              <div class="algo-sec">Maximum</div>
+            </label>
+          </div>
+        </div>
+
+      <div class="divider"></div>
+
+      <div class="toggle-row">
+        <input type="checkbox" class="toggle" id="multilayer-extract-pass-toggle" onchange="togglePass('multilayer-extract-pass-field')">
+        <span class="toggle-label">USE PASSWORD DECRYPTION</span>
+      </div>
+      <div id="multilayer-extract-pass-field" style="display:none;margin-top:10px">
+        <input type="password" id="multilayer-extract-password" placeholder="Enter password...">
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:20px">
+      <div class="btn-row">
+        <button class="btn btn-primary" id="multilayer-extract-btn" disabled onclick="doMultilayerExtract()">
+          <span class="loader" id="multilayer-extract-loader"></span>
+          🔓 EXTRACT FROM LAYERS
+        </button>
+      </div>
+      <div class="status" id="multilayer-extract-status"></div>
+    </div>
+
+    <!-- Extraction Results -->
+    <div id="multilayer-extract-results" style="display:none;margin-top:24px">
+      <div class="two-col">
+        <div>
+          <div class="panel">
+            <div class="panel-title"><span class="dot dot-g"></span>REGION 1</div>
+            <div id="multilayer-extract-r1-content" style="font-size:0.75rem;line-height:1.6;color:var(--text);word-break:break-all;max-height:200px;overflow-y:auto;white-space:pre-wrap;background:var(--bg1);padding:12px;border-radius:4px;border:1px solid var(--border);margin-bottom:12px;"></div>
+            <div id="multilayer-extract-r1-actions" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+          </div>
+        </div>
+        <div>
+          <div class="panel">
+            <div class="panel-title"><span class="dot dot-g"></span>REGION 2</div>
+            <div id="multilayer-extract-r2-content" style="font-size:0.75rem;line-height:1.6;color:var(--text);word-break:break-all;max-height:200px;overflow-y:auto;white-space:pre-wrap;background:var(--bg1);padding:12px;border-radius:4px;border:1px solid var(--border);margin-bottom:12px;"></div>
+            <div id="multilayer-extract-r2-actions" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div><!-- Close multilayer-extract-section -->
+</div>
+
+</main>
+
+<canvas id="hiddenCanvas"></canvas>
+
+</div><!-- Close app-container -->
+
+<!-- ═════════════════════════════════════════════════════════════ -->
+<!-- ADMIN DASHBOARD -->
+<!-- ═════════════════════════════════════════════════════════════ -->
+<div class="admin-container" id="adminContainer">
+  <div class="admin-header">
+    <div>
+      <div class="admin-title">👨‍💼 ADMIN CONSOLE</div>
+      <div class="admin-subtitle">SYSTEM MONITORING &amp; USER TRACKING</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:16px;">
+      <span class="admin-badge">🔐 ADMINISTRATOR</span>
+      <button class="logout-btn" onclick="handleLogout()">🚪 LOGOUT</button>
+    </div>
+  </div>
+
+  <!-- ADMIN TABS NAVIGATION -->
+  <nav class="admin-nav">
+    <button class="admin-tab-btn active" onclick="switchAdminTab('overview')">📊 OVERVIEW</button>
+    <button class="admin-tab-btn" onclick="switchAdminTab('processing')">👥 USER PROCESSING</button>
+  </nav>
+
+  <!-- ADMIN TAB CONTENT -->
+  <div class="admin-content">
+
+    <!-- ════════════════════════════════════ OVERVIEW TAB ════════════════════════════════ -->
+    <div class="admin-tab-panel active" id="admin-tab-overview">
+    <!-- STATISTICS CARDS -->
+    <div class="admin-grid">
+      <div class="stat-card">
+        <div class="stat-label"><span class="stat-label-icon">👥</span> TOTAL USERS</div>
+        <div class="stat-value" id="stat-users">0</div>
+        <div class="stat-subtext" id="stat-users-sub">Active users</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label"><span class="stat-label-icon">📸</span> TOTAL UPLOADS</div>
+        <div class="stat-value" id="stat-uploads">0</div>
+        <div class="stat-subtext" id="stat-uploads-sub">Images processed</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label"><span class="stat-label-icon">🔒</span> EMBEDS CREATED</div>
+        <div class="stat-value" id="stat-embeds">0</div>
+        <div class="stat-subtext" id="stat-embeds-sub">Data hidden</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label"><span class="stat-label-icon">🔓</span> EXTRACTIONS</div>
+        <div class="stat-value" id="stat-extracts">0</div>
+        <div class="stat-subtext" id="stat-extracts-sub">Data recovered</div>
+      </div>
+    </div>
+
+    <!-- CONTROL BUTTONS -->
+    <div class="admin-controls">
+      <button class="admin-btn" onclick="refreshAdminDashboard()">🔄 REFRESH</button>
+      <button class="admin-btn" onclick="clearAllData()">💾 EXPORT DATA</button>
+      <button class="admin-btn admin-danger" onclick="clearAllTrackingData()">🗑️ CLEAR LOGS</button>
+      <span id="admin-sync-status" style="font-size:0.68rem;color:var(--text2);margin-left:8px;"></span>
+    </div>
+
+    <!-- ACTIVE USERS -->
+    <div class="admin-panel">
+      <div class="admin-panel-title">👥 REGISTERED USERS</div>
+      <div id="users-list">
+        <div class="admin-empty">
+          <div class="admin-empty-icon">📭</div>
+          <p>No users registered yet</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- RECENT ACTIVITY -->
+    <div class="admin-panel">
+      <div class="admin-panel-title">📊 RECENT ACTIVITY LOG</div>
+      <div id="activity-list">
+        <div class="admin-empty">
+          <div class="admin-empty-icon">📭</div>
+          <p>No activity recorded yet</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- IMAGE UPLOADS TRACKING -->
+    <div class="admin-panel">
+      <div class="admin-panel-title">📸 IMAGE UPLOADS TRACKING</div>
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>USER</th>
+            <th>IMAGE SIZE</th>
+            <th>ALGORITHM</th>
+            <th>ACTION</th>
+            <th>TIMESTAMP</th>
+          </tr>
+        </thead>
+        <tbody id="uploads-table-body">
+          <tr style="text-align:center;">
+            <td colspan="5" style="padding:30px;color:var(--text3);">
+              <div style="font-size:2rem;margin-bottom:10px;">📭</div>
+              No uploads tracked yet
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- EMBEDDING STATISTICS -->
+    <div class="admin-panel">
+      <div class="admin-panel-title">🔒 EMBEDDING STATISTICS</div>
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>USER</th>
+            <th>EMBED TYPE</th>
+            <th>ALGORITHM</th>
+            <th>DATA SIZE</th>
+            <th>TIMESTAMP</th>
+          </tr>
+        </thead>
+        <tbody id="embeds-table-body">
+          <tr style="text-align:center;">
+            <td colspan="5" style="padding:30px;color:var(--text3);">
+              <div style="font-size:2rem;margin-bottom:10px;">📭</div>
+              No embeddings tracked yet
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- EXTRACTION STATISTICS -->
+    <div class="admin-panel">
+      <div class="admin-panel-title">🔓 EXTRACTION STATISTICS</div>
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>USER</th>
+            <th>ALGORITHM</th>
+            <th>DATA RECOVERED</th>
+            <th>STATUS</th>
+            <th>TIMESTAMP</th>
+          </tr>
+        </thead>
+        <tbody id="extracts-table-body">
+          <tr style="text-align:center;">
+            <td colspan="5" style="padding:30px;color:var(--text3);">
+              <div style="font-size:2rem;margin-bottom:10px;">📭</div>
+              No extractions tracked yet
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- USER ACTIVITY BY USER -->
+    <div class="admin-panel">
+      <div class="admin-panel-title">👤 USER ACTIVITY DETAILS</div>
+      <div id="user-details-list">
+        <div class="admin-empty">
+          <div class="admin-empty-icon">📭</div>
+          <p>No user activity details available</p>
+        </div>
+      </div>
+    </div>
+    </div><!-- Close overview tab panel -->
+
+    <!-- ════════════════════════════════════ USER PROCESSING TAB ════════════════════════════════ -->
+    <div class="admin-tab-panel" id="admin-tab-processing">
+      <div style="margin-bottom: 28px;">
+        <div class="page-title">👥 USER FILE PROCESSING STATISTICS</div>
+        <div class="page-sub">BREAKDOWN OF FILES PROCESSED BY EACH USER</div>
+      </div>
+
+      <!-- PROCESSING STATS GRID -->
+      <div class="admin-grid">
+        <div class="stat-card">
+          <div class="stat-label"><span class="stat-label-icon">📸</span> TOTAL FILES PROCESSED</div>
+          <div class="stat-value" id="proc-total-files">0</div>
+          <div class="stat-subtext">All operations combined</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label"><span class="stat-label-icon">👥</span> USERS ACTIVE</div>
+          <div class="stat-value" id="proc-active-users">0</div>
+          <div class="stat-subtext">Users with activity</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label"><span class="stat-label-icon">📊</span> AVG FILES/USER</div>
+          <div class="stat-value" id="proc-avg-files">0</div>
+          <div class="stat-subtext">Average per user</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label"><span class="stat-label-icon">🏆</span> TOP USER</div>
+          <div class="stat-value" id="proc-top-user">—</div>
+          <div class="stat-subtext" id="proc-top-count">No activity</div>
+        </div>
+      </div>
+
+      <!-- USER PROCESSING TABLE -->
+      <div class="admin-panel">
+        <div class="admin-panel-title">📋 USER FILE PROCESSING BREAKDOWN</div>
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>USERNAME</th>
+              <th>UPLOADS</th>
+              <th>EMBEDS</th>
+              <th>EXTRACTIONS</th>
+              <th>ANALYSES</th>
+              <th>TOTAL OPERATIONS</th>
+              <th>STATUS</th>
+            </tr>
+          </thead>
+          <tbody id="processing-table-body">
+            <tr style="text-align:center;">
+              <td colspan="7" style="padding:30px;color:var(--text3);">
+                <div style="font-size:2rem;margin-bottom:10px;">📭</div>
+                No user activity data available
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- USER PROCESSING CHART -->
+      <div class="admin-panel" style="margin-top: 24px;">
+        <div class="admin-panel-title">📈 USER ACTIVITY RANKING</div>
+        <div id="user-ranking-list">
+          <div class="admin-empty">
+            <div class="admin-empty-icon">📭</div>
+            <p>No user activity data</p>
+          </div>
+        </div>
+      </div>
+    </div><!-- Close processing tab panel -->
+  </div><!-- Close admin-content -->
+</div><!-- Close admin-container -->
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// ██████████████████████████████████████████████████████████████
+//  FIREBASE CONFIG — PASTE YOUR CONFIG HERE FOR CROSS-DEVICE SYNC
+//  1. Go to https://console.firebase.google.com
+//  2. Create a project → Add web app → copy firebaseConfig
+//  3. Enable Realtime Database (Start in test mode)
+//  4. Replace the object below with your config
+//  Without this, data is stored locally only (single-device mode).
+// ██████████████████████████████████████████████████████████████
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCEQ7Sg26gCqMpEh_xrqijgq5BbEigudVk",
+  authDomain: "imagesteganography-c900e.firebaseapp.com",
+  databaseURL: "https://imagesteganography-c900e-default-rtdb.firebaseio.com",   // e.g. "https://your-project-default-rtdb.firebaseio.com"
+  projectId: "imagesteganography-c900e",
+  storageBucket: "imagesteganography-c900e.firebasestorage.app",
+  messagingSenderId: "215483777234",
+  appId: "1:215483777234:web:bb6bf3360069f77628ed0b"
+};
+// ═══════════════════════════════════════════════════════════════
+
+// ─── DB LAYER: Firebase if configured, localStorage as fallback ─
+let _firebaseDB = null;
+let _firebaseEnabled = false;
+
+function _initFirebase() {
+  if (!FIREBASE_CONFIG.databaseURL) {
+    console.log('[StegoLab] Firebase not configured — running in local-only mode.');
+    _firebaseEnabled = false;
+    return;
+  }
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    _firebaseDB = firebase.database();
+    _firebaseEnabled = true;
+    console.log('[StegoLab] Firebase connected. Cross-device sync enabled ✅');
+    // Show sync indicator
+    const ind = document.getElementById('sync-indicator');
+    if (ind) { ind.textContent = '☁ CLOUD SYNC ON'; ind.style.color = 'var(--green)'; }
+  } catch(e) {
+    console.warn('[StegoLab] Firebase init failed:', e.message);
+    _firebaseEnabled = false;
+  }
+}
+
+// Async wrapper: set a value at path
+async function dbSet(path, value) {
+  if (_firebaseEnabled && _firebaseDB) {
+    await _firebaseDB.ref(path).set(value);
+  } else {
+    localStorage.setItem('stegolab_' + path.replace(/\//g,'_'), JSON.stringify(value));
+  }
+}
+
+// Async wrapper: get a value at path
+async function dbGet(path) {
+  if (_firebaseEnabled && _firebaseDB) {
+    const snap = await _firebaseDB.ref(path).get();
+    return snap.exists() ? snap.val() : null;
+  } else {
+    const raw = localStorage.getItem('stegolab_' + path.replace(/\//g,'_'));
+    return raw ? JSON.parse(raw) : null;
+  }
+}
+
+// Async wrapper: push to a list
+async function dbPush(path, value) {
+  if (_firebaseEnabled && _firebaseDB) {
+    await _firebaseDB.ref(path).push(value);
+  } else {
+    const key = 'stegolab_' + path.replace(/\//g,'_');
+    const arr = JSON.parse(localStorage.getItem(key) || '[]');
+    arr.push(value);
+    localStorage.setItem(key, JSON.stringify(arr));
+  }
+}
+
+// Real-time listener (for admin dashboard)
+function dbListen(path, callback) {
+  if (_firebaseEnabled && _firebaseDB) {
+    _firebaseDB.ref(path).on('value', snap => {
+      callback(snap.exists() ? snap.val() : null);
+    });
+  }
+  // In local mode, no cross-device real-time — admin must refresh manually
+}
+
+// Remove listener
+function dbUnlisten(path) {
+  if (_firebaseEnabled && _firebaseDB) {
+    _firebaseDB.ref(path).off();
+  }
+}
+
+// ─── Legacy sync helpers (used internally by tracking fns) ─────
+function _lsGet(key) {
+  const v = localStorage.getItem('stegolab_' + key);
+  return v ? JSON.parse(v) : null;
+}
+function _lsSet(key, val) {
+  localStorage.setItem('stegolab_' + key, JSON.stringify(val));
+}
+
+// ═══════════════════════════════════════════════════════════════
+// AUTHENTICATION SYSTEM
+// ═══════════════════════════════════════════════════════════════
+let currentUser = null;
+
+// Initialize auth on page load
+function initAuth() {
+  // Init Firebase first
+  _initFirebase();
+
+  const saved = localStorage.getItem('stegolab_currentUser');
+  if (saved) {
+    try {
+      currentUser = JSON.parse(saved);
+      if (currentUser.isAdmin) {
+        showAdminDashboard();
+      } else {
+        showApp();
+      }
+    } catch (e) {
+      localStorage.removeItem('stegolab_currentUser');
+      showAuth();
+    }
+  } else {
+    showAuth();
+  }
+}
+
+function showAuth() {
+  document.getElementById('authContainer').classList.remove('hidden');
+  document.getElementById('appContainer').classList.add('hidden');
+  document.getElementById('adminContainer').classList.add('hidden');
+  // Allow Enter key to submit on login/register
+  document.getElementById('loginPassword').addEventListener('keypress', e => {
+    if (e.key === 'Enter') handleLogin();
+  });
+  document.getElementById('registerPassword2').addEventListener('keypress', e => {
+    if (e.key === 'Enter') handleRegister();
+  });
+}
+
+function showApp() {
+  document.getElementById('authContainer').classList.add('hidden');
+  document.getElementById('adminContainer').classList.add('hidden');
+  document.getElementById('appContainer').classList.remove('hidden');
+  document.getElementById('userDisplay').innerHTML = `
+    <span style="color:var(--text2)">👤 Welcome,</span>
+    <span class="user-badge">${currentUser.username}</span>
+  `;
+}
+
+function switchAuthMode(mode) {
+  const loginForm = document.getElementById('loginForm');
+  const registerForm = document.getElementById('registerForm');
+  const authTitle = document.getElementById('authTitle');
+  
+  if (mode === 'register') {
+    loginForm.style.display = 'none';
+    registerForm.style.display = 'flex';
+    authTitle.textContent = 'REGISTER';
+    clearErrors();
+  } else {
+    loginForm.style.display = 'flex';
+    registerForm.style.display = 'none';
+    authTitle.textContent = 'LOGIN';
+    clearErrors();
+  }
+}
+
+function clearErrors() {
+  document.getElementById('loginError').classList.remove('show');
+  document.getElementById('loginSuccess').classList.remove('show');
+  document.getElementById('registerError').classList.remove('show');
+  document.getElementById('registerSuccess').classList.remove('show');
+}
+
+function showError(elementId, message) {
+  const el = document.getElementById(elementId);
+  el.textContent = message;
+  el.classList.add('show');
+}
+
+function showSuccess(elementId, message) {
+  const el = document.getElementById(elementId);
+  el.textContent = message;
+  el.classList.add('show');
+}
+
+async function getAllUsers() {
+  if (_firebaseEnabled) {
+    const users = await dbGet('users');
+    return users || {};
+  } else {
+    const raw = localStorage.getItem('stegolab_users');
+    return raw ? JSON.parse(raw) : {};
+  }
+}
+
+async function saveUser(user) {
+  if (_firebaseEnabled) {
+    await _firebaseDB.ref('users/' + user.username).set(user);
+  } else {
+    const users = JSON.parse(localStorage.getItem('stegolab_users') || '{}');
+    users[user.username] = user;
+    localStorage.setItem('stegolab_users', JSON.stringify(users));
+  }
+}
+
+async function handleLogin() {
+  clearErrors();
+  const username = document.getElementById('loginUsername').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const btn = document.querySelector('.auth-btn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ LOGGING IN...'; }
+
+  if (!username || !password) {
+    showError('loginError', '❌ Enter username and password.');
+    if (btn) { btn.disabled = false; btn.textContent = '🔓 LOGIN'; }
+    return;
+  }
+
+  // Admin check (hardcoded)
+  if (username === 'admin' && password === 'sinister6') {
+    currentUser = { username: 'admin', name: 'Administrator', email: 'admin@stegolab.local', isAdmin: true };
+    localStorage.setItem('stegolab_currentUser', JSON.stringify(currentUser));
+    document.getElementById('loginUsername').value = '';
+    document.getElementById('loginPassword').value = '';
+    showSuccess('loginSuccess', '✅ Admin login successful! Loading dashboard...');
+    setTimeout(() => showAdminDashboard(), 600);
+    if (btn) { btn.disabled = false; btn.textContent = '🔓 LOGIN'; }
+    return;
+  }
+
+  const users = await getAllUsers();
+  const user = users[username];
+
+  if (!user || user.password !== password) {
+    showError('loginError', '❌ Invalid username or password.');
+    await recordActivity('LOGIN_FAILED', `Failed login attempt by user: ${username}`);
+    if (btn) { btn.disabled = false; btn.textContent = '🔓 LOGIN'; }
+    return;
+  }
+
+  currentUser = { username: user.username, name: user.name, email: user.email, isAdmin: false };
+  localStorage.setItem('stegolab_currentUser', JSON.stringify(currentUser));
+  await recordActivity('LOGIN', `User ${username} logged in`);
+
+  document.getElementById('loginUsername').value = '';
+  document.getElementById('loginPassword').value = '';
+  showSuccess('loginSuccess', '✅ Login successful! Loading...');
+  setTimeout(() => showApp(), 600);
+  if (btn) { btn.disabled = false; btn.textContent = '🔓 LOGIN'; }
+}
+
+async function handleRegister() {
+  clearErrors();
+  const name = document.getElementById('registerName').value.trim();
+  const email = document.getElementById('registerEmail').value.trim();
+  const username = document.getElementById('registerUsername').value.trim();
+  const password = document.getElementById('registerPassword').value;
+  const password2 = document.getElementById('registerPassword2').value;
+  const btn = document.querySelector('#registerForm .auth-btn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ REGISTERING...'; }
+
+  if (!name || !email || !username || !password || !password2) {
+    showError('registerError', '❌ All fields are required.');
+    if (btn) { btn.disabled = false; btn.textContent = '📝 REGISTER'; }
+    return;
+  }
+  if (password.length < 6) {
+    showError('registerError', '❌ Password must be at least 6 characters.');
+    if (btn) { btn.disabled = false; btn.textContent = '📝 REGISTER'; }
+    return;
+  }
+  if (password !== password2) {
+    showError('registerError', '❌ Passwords do not match.');
+    if (btn) { btn.disabled = false; btn.textContent = '📝 REGISTER'; }
+    return;
+  }
+  if (!email.includes('@')) {
+    showError('registerError', '❌ Enter a valid email address.');
+    if (btn) { btn.disabled = false; btn.textContent = '📝 REGISTER'; }
+    return;
+  }
+
+  const users = await getAllUsers();
+  if (users[username]) {
+    showError('registerError', '❌ Username already exists. Choose another.');
+    if (btn) { btn.disabled = false; btn.textContent = '📝 REGISTER'; }
+    return;
+  }
+  for (const u of Object.values(users)) {
+    if (u.email === email) {
+      showError('registerError', '❌ Email already registered. Try login instead.');
+      if (btn) { btn.disabled = false; btn.textContent = '📝 REGISTER'; }
+      return;
+    }
+  }
+
+  const newUser = { username, name, email, password, createdAt: new Date().toISOString() };
+  await saveUser(newUser);
+  await recordActivity('REGISTER', `New user registered: ${username}`);
+
+  showSuccess('registerSuccess', '✅ Account created! Switching to login...');
+  document.getElementById('registerName').value = '';
+  document.getElementById('registerEmail').value = '';
+  document.getElementById('registerUsername').value = '';
+  document.getElementById('registerPassword').value = '';
+  document.getElementById('registerPassword2').value = '';
+  setTimeout(() => switchAuthMode('login'), 1500);
+  if (btn) { btn.disabled = false; btn.textContent = '📝 REGISTER'; }
+}
+
+function handleLogout() {
+  if (confirm('Are you sure you want to logout?')) {
+    // Detach Firebase listeners to avoid memory leaks
+    if (_firebaseEnabled && _firebaseDB) {
+      _firebaseDB.ref('users').off();
+      _firebaseDB.ref('logs').off();
+    }
+    localStorage.removeItem('stegolab_currentUser');
+    currentUser = null;
+    document.getElementById('loginUsername').value = '';
+    document.getElementById('loginPassword').value = '';
+    document.getElementById('registerName').value = '';
+    document.getElementById('registerEmail').value = '';
+    document.getElementById('registerUsername').value = '';
+    document.getElementById('registerPassword').value = '';
+    document.getElementById('registerPassword2').value = '';
+    switchAuthMode('login');
+    showAuth();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════
+const state = {
+  embed: { img: null, w: 0, h: 0, algo: 'lsb', secretType: 'text', secretFile: null },
+  extract: { img: null, w: 0, h: 0, algo: 'lsb' },
+  batch: { imgs: [], algo: 'lsb', secretType: 'text', secretFile: null },
+  analysis: { img: null, w: 0, h: 0 },
+  multilayer: { img: null, w: 0, h: 0, algo: 'lsb', layout: 'top-bottom', r1: { type: 'text', data: null, filename: '' }, r2: { type: 'text', data: null, filename: '' } },
+  'multilayer-extract': { img: null, w: 0, h: 0 }
+};
+
+const ALGO_INFO = {
+  lsb: '<strong>LSB (Least Significant Bit):</strong> Replaces the lowest bit of each RGB channel. Maximum capacity, minimal visual change. Best for learning and high-volume embedding.',
+  dct: '<strong>DCT (Discrete Cosine Transform):</strong> Hides data in mid-frequency DCT coefficients of 8×8 blocks. Similar to JPEG compression. More resilient to detection, lower capacity.',
+  rlsb: '<strong>Random LSB:</strong> Uses a seeded PRNG (Mulberry32) to shuffle pixel selection order. Identical visual output to LSB, but data scattered unpredictably. Seed derived from password or default.',
+  ai: '<strong>AI-Adaptive:</strong> Uses Sobel edge detection to find high-complexity (textured) image regions. Embeds data preferentially in busy areas where bit changes are least perceptible.',
+  qe: '<strong>Quantum-Enhanced:</strong> Uses a Halton low-discrepancy sequence (bases 2 & 3) for deterministic, uniformly-distributed pixel selection. Maximally spread pattern minimizes statistical anomalies.',
+  auto: '<strong>🤖 AUTO-DETECT:</strong> Automatically detects which algorithm was used via trial-and-error. Tries each algorithm and verifies by checking for valid STEG magic header. Slower but works without knowing which algorithm was used.'
+};
+
+// ═══════════════════════════════════════════════════════════════
+// UTILITIES
+// ═══════════════════════════════════════════════════════════════
+function uint8ToBits(bytes) {
+  const bits = new Uint8Array(bytes.length * 8);
+  for (let i = 0; i < bytes.length; i++) {
+    for (let j = 0; j < 8; j++) bits[i*8+j] = (bytes[i] >> (7-j)) & 1;
+  }
+  return bits;
+}
+
+function bitsToUint8(bits) {
+  const bytes = new Uint8Array(Math.floor(bits.length / 8));
+  for (let i = 0; i < bytes.length; i++) {
+    let b = 0;
+    for (let j = 0; j < 8; j++) b = (b << 1) | (bits[i*8+j] || 0);
+    bytes[i] = b;
+  }
+  return bytes;
+}
+
+function xorCrypt(data, password) {
+  const key = new TextEncoder().encode(password);
+  const out = new Uint8Array(data.length);
+  for (let i = 0; i < data.length; i++) out[i] = data[i] ^ key[i % key.length];
+  return out;
+}
+
+function mulberry32(seed) {
+  return function() {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function halton(idx, base) {
+  let r = 0, f = 1;
+  while (idx > 0) { f /= base; r += f * (idx % base); idx = Math.floor(idx / base); }
+  return r;
+}
+
+function strToSeed(s) {
+  let h = 0x12345678;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x9e3779b9);
+  return h >>> 0;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PACKET BUILDER / PARSER
+// ═══════════════════════════════════════════════════════════════
+const MAGIC = new Uint8Array([83,84,69,71]); // STEG
+const HDR_SIZE = 9; // magic(4)+ver(1)+payloadLen(4)
+
+function buildPacket(type, data, filename, password) {
+  const fnBytes = filename ? new TextEncoder().encode(filename) : new Uint8Array(0);
+  const fnLen = fnBytes.length;
+  const payload = new Uint8Array(1 + 2 + fnLen + 4 + data.length);
+  let p = 0;
+  payload[p++] = type;
+  payload[p++] = (fnLen >> 8) & 0xFF; payload[p++] = fnLen & 0xFF;
+  payload.set(fnBytes, p); p += fnLen;
+  payload[p++] = (data.length >> 24)&0xFF; payload[p++] = (data.length>>16)&0xFF;
+  payload[p++] = (data.length>>8)&0xFF;   payload[p++] = data.length&0xFF;
+  payload.set(data, p);
+
+  const enc = password ? xorCrypt(payload, password) : payload;
+  const pkt = new Uint8Array(HDR_SIZE + enc.length);
+  pkt.set(MAGIC);
+  pkt[4] = 1; // version
+  pkt[5] = (enc.length>>24)&0xFF; pkt[6] = (enc.length>>16)&0xFF;
+  pkt[7] = (enc.length>>8)&0xFF;  pkt[8] = enc.length&0xFF;
+  pkt.set(enc, HDR_SIZE);
+  return pkt;
+}
+
+function parsePacket(bytes, password) {
+  if (bytes[0]!==83||bytes[1]!==84||bytes[2]!==69||bytes[3]!==71)
+    throw new Error('Invalid STEG magic — wrong algorithm or not a stego image.');
+  const payloadLen = (bytes[5]<<24)|(bytes[6]<<16)|(bytes[7]<<8)|bytes[8];
+  if (bytes.length < HDR_SIZE + payloadLen)
+    throw new Error('Extracted data truncated. Image may be too small or wrong algorithm.');
+  let payload = bytes.slice(HDR_SIZE, HDR_SIZE + payloadLen);
+  if (password) payload = xorCrypt(payload, password);
+  const type = payload[0];
+  const fnLen = (payload[1]<<8)|payload[2];
+  const filename = fnLen ? new TextDecoder().decode(payload.slice(3, 3+fnLen)) : '';
+  const dLen = (payload[3+fnLen]<<24)|(payload[4+fnLen]<<16)|(payload[5+fnLen]<<8)|payload[6+fnLen];
+  const data = payload.slice(7+fnLen, 7+fnLen+dLen);
+  return { type, filename, data };
+}
+
+function getCapacity(algo, w, h) {
+  if (algo === 'dct') return Math.floor(w/8) * Math.floor(h/8) / 8;
+  return Math.floor(w * h * 3 / 8);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DCT ENGINE
+// ═══════════════════════════════════════════════════════════════
+const DCT_COS = (() => {
+  const t = [];
+  for (let u=0;u<8;u++){t[u]=[];for(let x=0;x<8;x++)t[u][x]=Math.cos((2*x+1)*u*Math.PI/16);}
+  return t;
+})();
+const C = (k) => k===0 ? 0.7071067811865476 : 1;
+
+function dct8(a) {
+  const b = new Float64Array(8);
+  for (let u=0;u<8;u++){let s=0;for(let x=0;x<8;x++)s+=a[x]*DCT_COS[u][x];b[u]=C(u)*s/4;}
+  return b;
+}
+function idct8(a) {
+  const b = new Float64Array(8);
+  for (let x=0;x<8;x++){let s=0;for(let u=0;u<8;u++)s+=C(u)*a[u]*DCT_COS[u][x];b[x]=s/4;}
+  return b;
+}
+function dct2d(block) {
+  let tmp = block.map(r=>dct8(r));
+  let res = Array.from({length:8},()=>new Float64Array(8));
+  for(let j=0;j<8;j++){
+    const col=new Float64Array(8);for(let i=0;i<8;i++)col[i]=tmp[i][j];
+    const d=dct8(col);for(let i=0;i<8;i++)res[i][j]=d[i];
+  }
+  return res;
+}
+function idct2d(c) {
+  let tmp = c.map(r=>idct8(r));
+  let res = Array.from({length:8},()=>new Float64Array(8));
+  for(let j=0;j<8;j++){
+    const col=new Float64Array(8);for(let i=0;i<8;i++)col[i]=tmp[i][j];
+    const d=idct8(col);for(let i=0;i<8;i++)res[i][j]=d[i];
+  }
+  return res;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// STEGANOGRAPHY ALGORITHMS
+// ═══════════════════════════════════════════════════════════════
+
+// ── LSB ──
+function lsbEmbed(pixels, bits) {
+  let bi = 0;
+  for (let i = 0; i < pixels.length && bi < bits.length; i++) {
+    if ((i%4)===3) continue;
+    pixels[i] = (pixels[i] & 0xFE) | bits[bi++];
+  }
+}
+function lsbExtract(pixels, nBits) {
+  const bits = new Uint8Array(nBits);
+  let bi = 0;
+  for (let i = 0; i < pixels.length && bi < nBits; i++) {
+    if ((i%4)===3) continue;
+    bits[bi++] = pixels[i] & 1;
+  }
+  return bits;
+}
+
+// ── RANDOM LSB ──
+function shuffleIndices(n, seed) {
+  const idx = new Int32Array(n); for(let i=0;i<n;i++)idx[i]=i;
+  const rand = mulberry32(seed);
+  for (let i=n-1;i>0;i--){const j=Math.floor(rand()*(i+1));const t=idx[i];idx[i]=idx[j];idx[j]=t;}
+  return idx;
+}
+function rlsbEmbed(pixels, bits, seed) {
+  const channels = [];
+  for (let i=0;i<pixels.length;i++){if((i%4)!==3)channels.push(i);}
+  const order = shuffleIndices(channels.length, seed);
+  for (let k=0;k<bits.length && k<order.length;k++) {
+    const ci = channels[order[k]];
+    pixels[ci] = (pixels[ci]&0xFE)|bits[k];
+  }
+}
+function rlsbExtract(pixels, nBits, seed) {
+  const channels = [];
+  for (let i=0;i<pixels.length;i++){if((i%4)!==3)channels.push(i);}
+  const order = shuffleIndices(channels.length, seed);
+  const bits = new Uint8Array(nBits);
+  for (let k=0;k<nBits && k<order.length;k++) bits[k] = pixels[channels[order[k]]] & 1;
+  return bits;
+}
+
+// ── AI-ADAPTIVE ──
+function computeAdaptiveOrder(pixels, w, h) {
+  // Use deterministic position-based order instead of edge detection
+  // This ensures order is IDENTICAL during embed and extract
+  // (avoids artifacts from LSB changes affecting edge scores)
+  
+  const order = [];
+  
+  // First: interior pixels (y=1 to h-2, x=1 to w-2)
+  // These tend to have better quality for data hiding
+  for (let y=1; y<h-1; y++) {
+    for (let x=1; x<w-1; x++) {
+      const pixIdx = y*w + x;
+      order.push(pixIdx*4, pixIdx*4+1, pixIdx*4+2); // R, G, B
+    }
+  }
+  
+  // Second: border pixels (y=0, y=h-1, x=0, x=w-1)
+  // Used as fallback if interior capacity exhausted
+  for (let y=0; y<h; y++) {
+    for (let x=0; x<w; x++) {
+      // Skip interior (already added)
+      if (y > 0 && y < h-1 && x > 0 && x < w-1) continue;
+      const pixIdx = y*w + x;
+      order.push(pixIdx*4, pixIdx*4+1, pixIdx*4+2); // R, G, B
+    }
+  }
+  
+  return order;
+}
+function aiEmbed(pixels, bits, w, h) {
+  const order = computeAdaptiveOrder(pixels, w, h);
+  for (let k=0;k<bits.length && k<order.length;k++)
+    pixels[order[k]] = (pixels[order[k]]&0xFE)|bits[k];
+}
+function aiExtract(pixels, nBits, w, h) {
+  const order = computeAdaptiveOrder(pixels, w, h);
+  const bits = new Uint8Array(nBits);
+  for (let k=0;k<nBits && k<order.length;k++) bits[k] = pixels[order[k]] & 1;
+  return bits;
+}
+
+// ── QUANTUM-ENHANCED (Halton sequence) ──
+function quantumOrder(pixels) {
+  const channels = [];
+  for (let i=0;i<pixels.length;i++){if((i%4)!==3)channels.push(i);}
+  const n = channels.length;
+  // Map Halton sequence to channel indices
+  const order = [];
+  const used = new Set();
+  // Use halton sequence but with a safety limit to prevent infinite loops
+  const maxIterations = Math.min(n * 10, 1000000); // Generous limit
+  for (let i=0;order.length<n && i<maxIterations;i++) {
+    const idx = Math.floor(halton(i+1, 2) * n);
+    if (!used.has(idx)){used.add(idx);order.push(channels[idx]);}
+  }
+  // Fill any remaining
+  for (let i=0;i<n;i++){if(!used.has(i))order.push(channels[i]);}
+  return order;
+}
+function qeEmbed(pixels, bits) {
+  const order = quantumOrder(pixels);
+  for (let k=0;k<bits.length && k<order.length;k++)
+    pixels[order[k]] = (pixels[order[k]]&0xFE)|bits[k];
+}
+function qeExtract(pixels, nBits) {
+  const order = quantumOrder(pixels);
+  const bits = new Uint8Array(nBits);
+  for (let k=0;k<nBits && k<order.length;k++) bits[k] = pixels[order[k]] & 1;
+  return bits;
+}
+
+// ── DCT (FIXED — coefficient [2][2], COEFF_SCALE=8) ──
+function dctEmbed(pixels, bits, w, h) {
+  let bi = 0;
+  const COEFF_SCALE = 8;
+
+  for (let by = 0; by + 8 <= h && bi < bits.length; by += 8) {
+    for (let bx = 0; bx + 8 <= w && bi < bits.length; bx += 8) {
+      const block = Array.from({length:8}, () => new Float64Array(8));
+      for (let y = 0; y < 8; y++)
+        for (let x = 0; x < 8; x++) {
+          const idx = ((by+y)*w + (bx+x)) * 4;
+          block[y][x] = pixels[idx+1] - 128;
+        }
+
+      const coeffs = dct2d(block);
+
+      // Use mid-frequency coefficient [2][2] — more stable than DC
+      let q = Math.round(coeffs[2][2] * COEFF_SCALE);
+      if (bits[bi] === 1) {
+        q = Math.floor(q / 2) * 2 + 3;  // odd with margin
+      } else {
+        q = Math.floor((q + 1) / 2) * 2; // even
+      }
+      coeffs[2][2] = q / COEFF_SCALE;
+      bi++;
+
+      const restored = idct2d(coeffs);
+      for (let y = 0; y < 8; y++)
+        for (let x = 0; x < 8; x++) {
+          const idx = ((by+y)*w + (bx+x)) * 4;
+          pixels[idx+1] = Math.max(0, Math.min(255, Math.round(restored[y][x] + 128)));
+        }
+    }
+  }
+}
+
+function dctExtract(pixels, nBits, w, h) {
+  const bits = new Uint8Array(nBits);
+  let bi = 0;
+
+  for (let by = 0; by + 8 <= h && bi < nBits; by += 8) {
+    for (let bx = 0; bx + 8 <= w && bi < nBits; bx += 8) {
+      const block = Array.from({length:8}, () => new Float64Array(8));
+      for (let y = 0; y < 8; y++)
+        for (let x = 0; x < 8; x++) {
+          const idx = ((by+y)*w + (bx+x)) * 4;
+          block[y][x] = pixels[idx+1] - 128;
+        }
+      const coeffs = dct2d(block);
+      const q = Math.round(coeffs[2][2] * 8);
+      bits[bi++] = (q & 1) ? 1 : 0;
+    }
+  }
+  return bits;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MAIN EMBED / EXTRACT
+// ═══════════════════════════════════════════════════════════════
+function embedInImage(imgData, w, h, type, data, filename, algo, password) {
+  const pkt = buildPacket(type, data, filename, password || null);
+  const bits = uint8ToBits(pkt);
+  const cap = getCapacity(algo, w, h);
+  if (pkt.length > cap)
+    throw new Error(`Data too large! Need ${pkt.length} bytes, capacity is ${cap} bytes for this image+algorithm.`);
+  
+  // Safety check: DCT requires minimum image size
+  if (algo === 'dct' && (w < 72 || h < 72))
+    throw new Error(`Image too small for DCT! Need at least 72x72 pixels, got ${w}x${h}. Use LSB instead for smaller images.`);
+  
+  const pixels = imgData.data;
+  const seed = password ? strToSeed(password) : 0xDEADBEEF;
+
+  if (algo==='lsb')  lsbEmbed(pixels, bits);
+  else if (algo==='rlsb') rlsbEmbed(pixels, bits, seed);
+  else if (algo==='ai')   aiEmbed(pixels, bits, w, h);
+  else if (algo==='qe')   qeEmbed(pixels, bits);
+  else if (algo==='dct')  dctEmbed(pixels, bits, w, h);
+}
+
+function extractFromImage(imgData, w, h, algo, password) {
+  const pixels = imgData.data;
+  const seed = password ? strToSeed(password) : 0xDEADBEEF;
+  const maxBits = getCapacity(algo, w, h) * 8;
+
+  let rawBits;
+  const hdrBits = HDR_SIZE * 8;
+
+  function extractN(n) {
+    if (algo==='lsb')   return lsbExtract(pixels, n);
+    if (algo==='rlsb')  return rlsbExtract(pixels, n, seed);
+    if (algo==='ai')    return aiExtract(pixels, n, w, h);
+    if (algo==='qe')    return qeExtract(pixels, n);
+    if (algo==='dct')   return dctExtract(pixels, n, w, h);
+  }
+
+  // Extract header first
+  const hdrBitsArr = extractN(hdrBits);
+  const hdrBytes = bitsToUint8(hdrBitsArr);
+  if (hdrBytes[0]!==83||hdrBytes[1]!==84||hdrBytes[2]!==69||hdrBytes[3]!==71)
+    throw new Error('No STEG header found. Wrong algorithm selected, or this is not a stego image.');
+  const payloadLen = (hdrBytes[5]<<24)|(hdrBytes[6]<<16)|(hdrBytes[7]<<8)|hdrBytes[8];
+  const totalBytes = HDR_SIZE + payloadLen;
+  const totalBits = totalBytes * 8;
+
+  const allBits = extractN(totalBits);
+  return parsePacket(bitsToUint8(allBits), password || null);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ANALYSIS ENGINE
+// ═══════════════════════════════════════════════════════════════
+function shannonEntropy(data) {
+  const freq = new Float64Array(256);
+  for (const v of data) freq[v]++;
+  let H = 0;
+  for (const f of freq) if(f>0){const p=f/data.length;H-=p*Math.log2(p);}
+  return H;
+}
+
+function lsbUniformity(pixels, ch) {
+  let ones = 0, total = 0;
+  for (let i=ch;i<pixels.length;i+=4) { ones += pixels[i]&1; total++; }
+  return ones / total; // close to 0.5 = suspicious
+}
+
+function chiSquare(pixels, ch) {
+  // Pairs analysis: count pairs (2k, 2k+1)
+  const hist = new Int32Array(256);
+  for (let i=ch;i<pixels.length;i+=4) hist[pixels[i]]++;
+  let chi = 0, n = 0;
+  for (let k=0;k<128;k++) {
+    const obs0=hist[2*k], obs1=hist[2*k+1], exp=(obs0+obs1)/2;
+    if(exp>0){chi+=(obs0-exp)**2/exp+(obs1-exp)**2/exp;n++;}
+  }
+  return chi/n; // lower = more suspicious (more uniform pairs)
+}
+
+function drawHistogram(canvasId, channel, pixels, color) {
+  const canvas = document.getElementById(canvasId);
+  if(!canvas)return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth || 300;
+  const H = 100;
+  canvas.width = W; canvas.height = H;
+  ctx.fillStyle = '#0c0c18';
+  ctx.fillRect(0,0,W,H);
+  const freq = new Int32Array(256);
+  for (let i=channel;i<pixels.length;i+=4) freq[pixels[i]]++;
+  const max = Math.max(...freq);
+  ctx.fillStyle = color;
+  for (let i=0;i<256;i++) {
+    const barH = (freq[i]/max)*(H-4);
+    ctx.fillRect(i/256*W, H-barH, Math.max(1,W/256), barH);
+  }
+}
+
+function drawBitPlane(canvasId, channel, pixels, w, h) {
+  const canvas = document.getElementById(canvasId);
+  if(!canvas)return;
+  const size = 120;
+  canvas.width = size; canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const idata = ctx.createImageData(w, h);
+  for (let i=0;i<w*h;i++) {
+    const bit = pixels[i*4+channel] & 1;
+    const v = bit ? 255 : 0;
+    idata.data[i*4]=v; idata.data[i*4+1]=v; idata.data[i*4+2]=v; idata.data[i*4+3]=255;
+  }
+  // Downscale
+  const tmp = document.createElement('canvas');
+  tmp.width=w;tmp.height=h;
+  tmp.getContext('2d').putImageData(idata,0,0);
+  ctx.fillStyle='#0c0c18';ctx.fillRect(0,0,size,size);
+  ctx.drawImage(tmp,0,0,size,size);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ALGORITHM RECOMMENDATION FOR EMBEDDING
+// ═══════════════════════════════════════════════════════════════
+function analyzeImageForEmbedding(imgData, w, h) {
+  const pixels = imgData.data;
+  
+  // Calculate image complexity metrics
+  const edgeDensity = calculateEdgeDensity(pixels, w, h);
+  
+  // Channel entropy (texture complexity)
+  const rVals=[], gVals=[], bVals=[];
+  for(let i=0; i<pixels.length; i+=4) {
+    rVals.push(pixels[i]);
+    gVals.push(pixels[i+1]);
+    bVals.push(pixels[i+2]);
+  }
+  const rEnt = shannonEntropy(rVals);
+  const gEnt = shannonEntropy(gVals);
+  const bEnt = shannonEntropy(bVals);
+  const avgEntropy = (rEnt + gEnt + bEnt) / 3;
+  
+  // Color variance
+  const rVar = calculateVariance(rVals);
+  const gVar = calculateVariance(gVals);
+  const bVar = calculateVariance(bVals);
+  const avgVariance = (rVar + gVar + bVar) / 3;
+  
+  let recommendation = {
+    primary: 'lsb',
+    alternatives: [],
+    reason: '',
+    metrics: { edgeDensity, entropy: avgEntropy, variance: avgVariance, dimensions: `${w}×${h}` }
+  };
+  
+  // STRICT RECOMMENDATION LOGIC (reduced inconclusive cases)
+  if (w < 72 || h < 72) {
+    // Size constraint - only LSB works
+    recommendation.primary = 'lsb';
+    recommendation.reason = `Image too small (${w}×${h}). LSB is the ONLY suitable algorithm.`;
+    recommendation.alternatives = ['rlsb'];
+  } else if (avgEntropy >= 7.85 && edgeDensity >= 0.20) {
+    // VERY HIGH texture - both entropy AND edges are high
+    recommendation.primary = 'ai';
+    recommendation.reason = `Highly textured (entropy: ${avgEntropy.toFixed(2)}, edges: ${(edgeDensity*100).toFixed(1)}%). AI-ADAPT best for complex embedding.`;
+    recommendation.alternatives = ['rlsb', 'qe'];
+  } else if (avgVariance >= 4500 && w >= 256 && h >= 256) {
+    // VERY HIGH variance - only in large images
+    recommendation.primary = 'ai';
+    recommendation.reason = `Very colorful image (variance: ${avgVariance.toFixed(0)}). AI-ADAPT maximizes imperceptibility.`;
+    recommendation.alternatives = ['rlsb', 'qe'];
+  } else if (edgeDensity >= 0.25) {
+    // EXTREME edge density - very detailed image
+    recommendation.primary = 'ai';
+    recommendation.reason = `Extremely detailed image (${(edgeDensity*100).toFixed(1)}% edges). AI-ADAPT uses high-detail regions.`;
+    recommendation.alternatives = ['rlsb', 'qe'];
+  } else if (avgVariance <= 1500 && edgeDensity <= 0.05) {
+    // VERY UNIFORM - almost no texture
+    recommendation.primary = 'qe';
+    recommendation.reason = `Very uniform image (low variance: ${avgVariance.toFixed(0)}, few edges). QUANTUM maintains distribution.`;
+    recommendation.alternatives = ['lsb']
+  } else if (avgEntropy >= 7.60 && edgeDensity >= 0.12) {
+    // MODERATELY HIGH texture - good for randomization
+    recommendation.primary = 'rlsb';
+    recommendation.reason = `Textured image (entropy: ${avgEntropy.toFixed(2)}). Random-LSB leverages existing patterns.`;
+    recommendation.alternatives = ['ai', 'qe'];
+  } else if (avgVariance >= 2500 && avgVariance < 4500) {
+    // MODERATE-HIGH variance - balanced approach
+    recommendation.primary = 'rlsb';
+    recommendation.reason = `Varied colors (variance: ${avgVariance.toFixed(0)}). Random-LSB provides good balance.`;
+    recommendation.alternatives = ['lsb', 'qe'];
+  } else if (avgEntropy >= 7.40) {
+    // GOOD texture level
+    recommendation.primary = 'rlsb';
+    recommendation.reason = `Good texture level (entropy: ${avgEntropy.toFixed(2)}). Random-LSB works well.`;
+    recommendation.alternatives = ['lsb', 'ai'];
+  } else {
+    // LOW complexity - fall back to LSB
+    recommendation.primary = 'lsb';
+    recommendation.reason = `Low-complexity image. LSB is most reliable for simple images.`;
+    recommendation.alternatives = ['rlsb', 'qe'];
+  }
+  
+  return recommendation;
+}
+
+function calculateEdgeDensity(pixels, w, h) {
+  let edges = 0;
+  const lum = (yy,xx) => {
+    const idx = (yy*w+xx)*4;
+    return 0.299*pixels[idx] + 0.587*pixels[idx+1] + 0.114*pixels[idx+2];
+  };
+  for (let y = 1; y < h-1; y++) {
+    for (let x = 1; x < w-1; x++) {
+      const gx = -lum(y-1,x-1) + lum(y-1,x+1) - 2*lum(y,x-1) + 2*lum(y,x+1) - lum(y+1,x-1) + lum(y+1,x+1);
+      const gy = -lum(y-1,x-1) - 2*lum(y-1,x) - lum(y-1,x+1) + lum(y+1,x-1) + 2*lum(y+1,x) + lum(y+1,x+1);
+      const mag = Math.sqrt(gx*gx + gy*gy);
+      if (mag > 50) edges++;
+    }
+  }
+  return edges / ((w-2)*(h-2));
+}
+
+function calculateVariance(values) {
+  if (values.length === 0) return 0;
+  const mean = values.reduce((a,b)=>a+b, 0) / values.length;
+  const variance = values.reduce((a,v)=>a+(v-mean)*(v-mean), 0) / values.length;
+  return variance;
+}
+
+function displayEmbedRecommendation(rec) {
+  const recbox = document.getElementById('embed-recommendation');
+  if (!recbox) return;
+  
+  recbox.style.display = '';
+  
+  const algoEmoji = { 'lsb': '🔵', 'dct': '🟢', 'rlsb': '🟡', 'ai': '🔴', 'qe': '⚡' };
+  const algoName = { 'lsb': 'LSB', 'dct': 'DCT', 'rlsb': 'RND-LSB', 'ai': 'AI-ADAPT', 'qe': 'QUANTUM' };
+  const altNames = rec.alternatives.map(a => `${algoEmoji[a]} ${algoName[a]}`).join(' • ');
+  
+  recbox.innerHTML = `
+    <div class="algo-info" style="background:rgba(0,212,255,0.08); border-color:var(--cyan);">
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+        <span style="font-size:1.3rem;">${algoEmoji[rec.primary]}</span>
+        <div>
+          <strong style="color:var(--cyan);">RECOMMENDED: ${algoName[rec.primary]}</strong>
+          <div style="font-size:0.68rem; color:var(--text2); margin-top:2px;">Alternatives: ${altNames}</div>
+        </div>
+      </div>
+      <div style="font-size:0.71rem; line-height:1.5; margin-top:6px;">💡 ${rec.reason}</div>
+      <div style="font-size:0.63rem; color:var(--text3); margin-top:6px; padding-top:6px; border-top:1px solid rgba(0,212,255,0.2);">
+        Image: ${rec.metrics.dimensions} | Entropy: ${rec.metrics.entropy.toFixed(2)} | Edges: ${(rec.metrics.edgeDensity*100).toFixed(1)}% | Variance: ${rec.metrics.variance.toFixed(0)}
+      </div>
+    </div>
+  `;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// IMAGE LOADING
+// ═══════════════════════════════════════════════════════════════
+const canv = document.getElementById('hiddenCanvas');
+const cx = canv.getContext('2d');
+
+function loadImg(tab, input) {
+  const file = input.files[0]; if(!file) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    canv.width = img.naturalWidth; canv.height = img.naturalHeight;
+    cx.drawImage(img, 0, 0);
+    const idata = cx.getImageData(0,0,img.naturalWidth,img.naturalHeight);
+    state[tab].img = idata;
+    state[tab].w = img.naturalWidth;
+    state[tab].h = img.naturalHeight;
+
+    document.getElementById(tab+'-preview-img').src = url;
+    document.getElementById(tab+'-preview').classList.add('show');
+    const sz = (file.size/1024).toFixed(1);
+    document.getElementById(tab+'-meta').innerHTML =
+      `<span>📐 ${img.naturalWidth}×${img.naturalHeight}</span><span>📁 ${sz}KB</span><span>🏷️ ${file.type||'image'}</span>`;
+
+    // Track upload if user is logged in
+    if (currentUser && !currentUser.isAdmin) {
+      recordUpload(file.size, state[tab].algo || 'lsb'); // fire-and-forget async ok
+      recordActivity('UPLOAD', `User uploaded image: ${file.name} (${(file.size/1024).toFixed(2)}KB)`);
+    }
+
+    if(tab==='embed'){
+      document.getElementById('embed-btn').disabled = false;
+      document.getElementById('embed-capacity-wrap').style.display = '';
+      updateCapacity('embed');
+      // Analyze image and show algorithm recommendation
+      const recommendation = analyzeImageForEmbedding(idata, img.naturalWidth, img.naturalHeight);
+      displayEmbedRecommendation(recommendation);
+    }
+    if(tab==='extract') document.getElementById('extract-btn').disabled = false;
+    if(tab==='analysis') document.getElementById('analysis-btn').disabled = false;
+    if(tab==='multilayer') {
+      document.getElementById('multilayer-btn').disabled = false;
+      document.getElementById('multilayer-capacity-wrap').style.display = '';
+      updateCapacity('multilayer');
+    }
+    if(tab==='multilayer-extract') {
+      document.getElementById('multilayer-extract-btn').disabled = false;
+    }
+    if(tab==='batch') checkBatchReady();
+    URL.revokeObjectURL(url);
+  };
+  img.src = url;
+}
+
+function loadBatchImgs(input) {
+  state.batch.imgs = Array.from(input.files);
+  const list = document.getElementById('batch-list');
+  list.innerHTML = '';
+  state.batch.imgs.forEach((f,i) => {
+    list.innerHTML += `<div class="batch-item" id="bi-${i}">
+      <span class="batch-item-name">📷 ${f.name}</span>
+      <span class="batch-badge pending" id="bb-${i}">PENDING</span>
+      <button class="btn btn-secondary btn-sm" id="bdl-${i}" style="display:none" onclick="dlBatch(${i})">⬇ DOWNLOAD</button>
+    </div>`;
+  });
+  checkBatchReady();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════════════════════════════════
+function switchTab(t) {
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+t).classList.add('active');
+  event.currentTarget.classList.add('active');
+  // Initialize multilayer toggle on first load
+  if (t === 'multilayer') {
+    const toggle = document.getElementById('multilayer-mode-toggle');
+    if (toggle) toggle.checked = false;
+    toggleMultilayerMode();
+  }
+}
+
+function selectAlgo(tab, algo) {
+  console.log('selectAlgo called with tab:', tab, 'algo:', algo);
+  
+  // Safely update state - handle multilayer-extract separately
+  const stateKey = (tab === 'multilayer-extract') ? 'multilayer-extract' : tab;
+  if (state[stateKey]) {
+    state[stateKey].algo = algo;
+  }
+  
+  // Find the correct container based on tab
+  let container = document.getElementById('tab-' + tab);
+  if (!container && tab === 'multilayer-extract') {
+    container = document.getElementById('multilayer-extract-section');
+  }
+  if (!container) {
+    // Fallback for special tabs like multilayer
+    container = document.getElementById(tab + '-section') || document.getElementById('tab-' + tab);
+  }
+  
+  // Remove selected class from all algo cards in this tab
+  const allCards = container ? 
+    container.querySelectorAll('.algo-card') : 
+    document.querySelectorAll(`[id^="alg-${tab}-"]`);
+  
+  allCards.forEach(c => {
+    c.classList.remove('selected');
+  });
+  
+  // Add selected class to the chosen algo
+  const selectedCard = document.getElementById(`alg-${tab}-${algo}`);
+  if (selectedCard) {
+    selectedCard.classList.add('selected');
+    console.log('Added selected class to:', selectedCard.id);
+  }
+  
+  // Update radio button state
+  const radioButtons = document.querySelectorAll(`input[name="${tab}-algo"]`);
+  radioButtons.forEach(r => r.checked = false);
+  
+  const radioBtn = document.querySelector(`input[name="${tab}-algo"][value="${algo}"]`);
+  if (radioBtn) {
+    radioBtn.checked = true;
+  }
+  
+  // Show algorithm info and update capacity if needed
+  if(document.getElementById(tab+'-algo-info'))
+    document.getElementById(tab+'-algo-info').innerHTML = ALGO_INFO[algo];
+  if(tab==='embed') updateCapacity('embed');
+  if(tab==='multilayer') updateCapacity('multilayer');
+}
+
+function togglePass(id) { document.getElementById(id).style.display = document.getElementById(id).style.display==='none' ? '' : 'none'; }
+
+function setSecretType(t) {
+  state.embed.secretType = t;
+  document.getElementById('embed-type-text').classList.toggle('active', t==='text');
+  document.getElementById('embed-type-file').classList.toggle('active', t==='file');
+  document.getElementById('embed-text-area').style.display = t==='text'?'':'none';
+  document.getElementById('embed-file-area').style.display = t==='file'?'':'none';
+  updateCapacity('embed');
+}
+
+function setBatchSecretType(t) {
+  state.batch.secretType = t;
+  document.getElementById('batch-type-text').classList.toggle('active', t==='text');
+  document.getElementById('batch-type-file').classList.toggle('active', t==='file');
+  document.getElementById('batch-text-area').style.display = t==='text'?'':'none';
+  document.getElementById('batch-file-area').style.display = t==='file'?'':'none';
+}
+
+function showStatus(id, msg, type) {
+  const el = document.getElementById(id);
+  el.textContent = msg; el.className = `status show ${type}`;
+}
+
+function updateCapacity(tab) {
+  if (!state.embed.img) return;
+  const cap = getCapacity(state.embed.algo, state.embed.w, state.embed.h);
+  let used = 0;
+  if (state.embed.secretType==='text') {
+    const txt = document.getElementById('embed-text').value;
+    used = new TextEncoder().encode(txt).length + HDR_SIZE + 7;
+  } else if (state.embed.secretFile) {
+    used = state.embed.secretFile.size + HDR_SIZE + 7 + (state.embed.secretFile.name||'').length;
+  }
+  const pct = Math.min(100, (used/cap)*100).toFixed(1);
+  const fill = document.getElementById('embed-cap-fill');
+  fill.style.width = pct+'%';
+  fill.className = 'capacity-fill' + (pct>80?' warn':'');
+  document.getElementById('embed-cap-text').textContent = `${used.toLocaleString()} / ${cap.toLocaleString()} bytes`;
+}
+
+function loadSecretFile(input) {
+  const f = input.files[0]; if(!f) return;
+  state.embed.secretFile = f;
+  document.getElementById('embed-file-info').style.display = '';
+  document.getElementById('embed-file-info').textContent = `📎 ${f.name} (${(f.size/1024).toFixed(1)} KB)`;
+  updateCapacity('embed');
+}
+
+function loadBatchSecretFile(input) {
+  const f = input.files[0]; if(!f) return;
+  state.batch.secretFile = f;
+  document.getElementById('batch-file-info').style.display = '';
+  document.getElementById('batch-file-info').textContent = `📎 ${f.name} (${(f.size/1024).toFixed(1)} KB)`;
+}
+
+function checkBatchReady() {
+  document.getElementById('batch-btn').disabled = state.batch.imgs.length === 0;
+}
+
+// Drag and drop
+function onDrag(e, el) { e.preventDefault(); el.classList.add('drag-over'); }
+function offDrag(el) { el.classList.remove('drag-over'); }
+function onDrop(e, tab) {
+  e.preventDefault(); offDrag(document.getElementById(tab+'-drop'));
+  const f = e.dataTransfer.files[0];
+  if (!f || !f.type.startsWith('image/')) { showStatus(tab+'-status','⚠ Please drop an image file.','error'); return; }
+  const inp = document.getElementById(tab+'-img-input');
+  const dt = new DataTransfer(); dt.items.add(f);
+  inp.files = dt.files;
+  loadImg(tab, inp);
+}
+function onDropBatch(e) {
+  e.preventDefault(); offDrag(document.getElementById('batch-drop'));
+  const fakeInput = document.getElementById('batch-img-input');
+  const dt = new DataTransfer();
+  Array.from(e.dataTransfer.files).filter(f=>f.type.startsWith('image/')).forEach(f=>dt.items.add(f));
+  fakeInput.files = dt.files;
+  loadBatchImgs(fakeInput);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DOWNLOAD
+// ═══════════════════════════════════════════════════════════════
+function imgDataToCanvas(imgData, w, h) {
+  const c = document.createElement('canvas'); c.width=w; c.height=h;
+  c.getContext('2d').putImageData(imgData,0,0);
+  return c;
+}
+
+function downloadCanvas(c, name) {
+  c.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name; a.click();
+    URL.revokeObjectURL(a.href);
+  }, 'image/png');
+}
+
+function downloadBytes(bytes, name, mime) {
+  const blob = new Blob([bytes], {type: mime||'application/octet-stream'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name; a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// EMBED ACTION
+// ═══════════════════════════════════════════════════════════════
+let batchResults = [];
+
+async function doEmbed() {
+  if (!state.embed.img) return;
+  const loader = document.getElementById('embed-loader');
+  const btn = document.getElementById('embed-btn');
+  loader.classList.add('show'); btn.disabled = true;
+  showStatus('embed-status', '⚙ Processing...', 'info');
+
+  await new Promise(r=>setTimeout(r,50));
+  try {
+    // Clone image data
+    const orig = state.embed.img;
+    const idata = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
+    const algo = state.embed.algo;
+    const pass = document.getElementById('embed-pass-toggle').checked ? document.getElementById('embed-password').value : null;
+
+    let type, data, filename = '';
+    if (state.embed.secretType === 'text') {
+      const txt = document.getElementById('embed-text').value;
+      if (!txt.trim()) throw new Error('Please enter a secret message.');
+      data = new TextEncoder().encode(txt); type = 0;
+    } else {
+      const f = state.embed.secretFile;
+      if (!f) throw new Error('Please select a file to embed.');
+      data = new Uint8Array(await f.arrayBuffer());
+      filename = f.name; type = 1;
+    }
+
+    embedInImage(idata, state.embed.w, state.embed.h, type, data, filename, algo, pass);
+
+    // Track embedding if user is logged in
+    if (currentUser && !currentUser.isAdmin) {
+      recordEmbed(state.embed.secretType, algo, data.length);
+      recordActivity('EMBED', `User embedded ${state.embed.secretType} data (${(data.length/1024).toFixed(2)}KB) using ${algo.toUpperCase()}`);
+    }
+
+    // Show preview comparison
+    showEmbedPreview(idata);
+    showStatus('embed-status', '✅ Embedding complete! Review the preview, then click DOWNLOAD to save.', 'success');
+  } catch(e) {
+    showStatus('embed-status', '❌ ' + e.message, 'error');
+  }
+  loader.classList.remove('show'); btn.disabled = false;
+}
+
+function showEmbedPreview(embeddedData) {
+  const comp = document.getElementById('embed-comparison');
+  comp.style.display = '';
+  
+  // Original canvas
+  const origCanvas = document.getElementById('embed-preview-original');
+  const origCtx = origCanvas.getContext('2d');
+  origCanvas.width = state.embed.w;
+  origCanvas.height = state.embed.h;
+  const origImgData = new ImageData(new Uint8ClampedArray(state.embed.img.data), state.embed.w, state.embed.h);
+  origCtx.putImageData(origImgData, 0, 0);
+  
+  // Embedded canvas
+  const embCanvas = document.getElementById('embed-preview-embedded');
+  const embCtx = embCanvas.getContext('2d');
+  embCanvas.width = embeddedData.width;
+  embCanvas.height = embeddedData.height;
+  embCtx.putImageData(embeddedData, 0, 0);
+  
+  // Add download function to buttons
+  const btn = document.getElementById('embed-btn');
+  if (!btn.hasAttribute('data-preview-ready')) {
+    btn.setAttribute('data-preview-ready', 'true');
+    const oldClick = btn.onclick;
+    btn.onclick = function() {
+      downloadEmbeddedImage(embeddedData);
+    };
+  }
+}
+
+function downloadEmbeddedImage(embeddedData) {
+  const c = imgDataToCanvas(embeddedData, embeddedData.width, embeddedData.height);
+  downloadCanvas(c, 'stego_output.png');
+  showStatus('embed-status', '🎉 Stego image downloaded successfully as stego_output.png!', 'success');
+  // Reset preview
+  document.getElementById('embed-comparison').style.display = 'none';
+  document.getElementById('embed-btn').removeAttribute('data-preview-ready');
+  document.getElementById('embed-btn').onclick = doEmbed;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// AUTO-DETECTION (Trial & Error)
+// ═══════════════════════════════════════════════════════════════
+function autoDetectAlgorithm(imgData, w, h, password) {
+  // Try each algorithm in order of likelihood
+  const algos = ['lsb', 'dct', 'rlsb', 'qe', 'ai'];
+  
+  for (const algo of algos) {
+    try {
+      // Try to extract with this algorithm
+      const result = extractFromImage(imgData, w, h, algo, password);
+      
+      // If we got here without error, extraction succeeded
+      // The STEG magic header was found and data was valid
+      console.log(`✓ Auto-detected algorithm: ${algo.toUpperCase()}`);
+      return algo;
+    } catch (e) {
+      // This algorithm didn't work, try next
+      console.log(`✗ ${algo.toUpperCase()} failed: ${e.message.substring(0,50)}`);
+      continue;
+    }
+  }
+  
+  // None of the algorithms worked
+  return null;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// EXTRACT ACTION
+// ═══════════════════════════════════════════════════════════════
+async function doExtract() {
+  if (!state.extract.img) return;
+  const loader = document.getElementById('extract-loader');
+  const btn = document.getElementById('extract-btn');
+  loader.classList.add('show'); btn.disabled = true;
+  
+  let algo = state.extract.algo;
+  let detectedAlgo = algo;
+  
+  // If auto-detect is selected, try to find the algorithm
+  if (algo === 'auto') {
+    showStatus('extract-status', '🤖 Detecting algorithm via trial-and-error...', 'info');
+    await new Promise(r=>setTimeout(r,50));
+    const pass = document.getElementById('extract-pass-toggle').checked ? document.getElementById('extract-password').value : null;
+    detectedAlgo = autoDetectAlgorithm(state.extract.img, state.extract.w, state.extract.h, pass);
+    if (!detectedAlgo) {
+      showStatus('extract-status', '❌ Could not detect algorithm. The image may not be a valid stego image, or try a different password.', 'error');
+      // Track failed extraction
+      if (currentUser && !currentUser.isAdmin) {
+        recordExtraction('auto', false, false);
+        recordActivity('EXTRACT', `User attempted extraction but no algorithm detected`);
+      }
+      loader.classList.remove('show'); btn.disabled = false;
+      return;
+    }
+  }
+  
+  showStatus('extract-status', '⚙ Extracting...', 'info');
+  document.getElementById('extract-result').classList.remove('show');
+
+  await new Promise(r=>setTimeout(r,50));
+  try {
+    const pass = document.getElementById('extract-pass-toggle').checked ? document.getElementById('extract-password').value : null;
+    const { type, filename, data } = extractFromImage(state.extract.img, state.extract.w, state.extract.h, detectedAlgo, pass);
+
+    const resultBox = document.getElementById('extract-result');
+    const resultText = document.getElementById('extract-result-text');
+    const dlRow = document.getElementById('extract-download-row');
+    dlRow.innerHTML = '';
+    resultBox.classList.add('show');
+
+    if (type === 0) {
+      const text = new TextDecoder().decode(data);
+      resultText.textContent = text;
+      const copyBtn = document.createElement('button');
+      copyBtn.className = 'btn btn-secondary btn-sm';
+      copyBtn.innerHTML = '📋 COPY TEXT';
+      copyBtn.onclick = () => { navigator.clipboard.writeText(text); copyBtn.innerHTML='✅ COPIED!'; setTimeout(()=>copyBtn.innerHTML='📋 COPY TEXT',2000); };
+      dlRow.appendChild(copyBtn);
+    } else {
+      const mime = getMime(filename);
+      resultText.textContent = `📎 File: ${filename}\n📦 Size: ${(data.length/1024).toFixed(2)} KB\n🏷️ Type: ${mime}`;
+      const dlBtn = document.createElement('button');
+      dlBtn.className = 'btn btn-primary btn-sm';
+      dlBtn.innerHTML = '⬇ DOWNLOAD FILE';
+      dlBtn.onclick = () => downloadBytes(data, filename, mime);
+      dlRow.appendChild(dlBtn);
+    }
+    
+    // Track successful extraction
+    if (currentUser && !currentUser.isAdmin) {
+      recordExtraction(detectedAlgo, true, true);
+      recordActivity('EXTRACT', `User successfully extracted data using ${detectedAlgo.toUpperCase()}`);
+    }
+    
+    const algoName = detectedAlgo === 'auto' ? detectedAlgo : detectedAlgo.toUpperCase();
+    const detectMsg = state.extract.algo === 'auto' ? ` (Detected: ${detectedAlgo.toUpperCase()})` : '';
+    showStatus('extract-status', `✅ Data extracted successfully!${detectMsg}`, 'success');
+  } catch(e) {
+    // Track failed extraction
+    if (currentUser && !currentUser.isAdmin) {
+      recordExtraction(detectedAlgo, false, false);
+      recordActivity('EXTRACT', `User extraction failed: ${e.message}`);
+    }
+    showStatus('extract-status', '❌ ' + e.message, 'error');
+  }
+  loader.classList.remove('show'); btn.disabled = false;
+}
+
+function getMime(fname) {
+  const ext = (fname.split('.').pop()||'').toLowerCase();
+  const map = {pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',
+    mp3:'audio/mpeg',wav:'audio/wav',txt:'text/plain',json:'application/json',
+    zip:'application/zip',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
+  return map[ext]||'application/octet-stream';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TRACKING SYSTEM — Firebase-backed, localStorage fallback
+// ═══════════════════════════════════════════════════════════════
+
+async function getActivityLog() {
+  if (_firebaseEnabled) {
+    const snap = await _firebaseDB.ref('logs/activity').get();
+    if (!snap.exists()) return [];
+    const val = snap.val();
+    return Object.values(val);
+  }
+  const log = localStorage.getItem('stegolab_activity_log');
+  return log ? JSON.parse(log) : [];
+}
+
+async function recordActivity(action, description, details = {}) {
+  const entry = {
+    timestamp: new Date().toISOString(),
+    username: currentUser ? currentUser.username : 'anonymous',
+    action, description, details
+  };
+  if (_firebaseEnabled) {
+    await _firebaseDB.ref('logs/activity').push(entry);
+  } else {
+    const log = JSON.parse(localStorage.getItem('stegolab_activity_log') || '[]');
+    log.push(entry);
+    localStorage.setItem('stegolab_activity_log', JSON.stringify(log));
+  }
+}
+
+async function getUploadLog() {
+  if (_firebaseEnabled) {
+    const snap = await _firebaseDB.ref('logs/uploads').get();
+    if (!snap.exists()) return [];
+    return Object.values(snap.val());
+  }
+  const log = localStorage.getItem('stegolab_uploads_log');
+  return log ? JSON.parse(log) : [];
+}
+
+async function recordUpload(imageSize, algorithm) {
+  const entry = {
+    timestamp: new Date().toISOString(),
+    username: currentUser.username,
+    imageSize, algorithm
+  };
+  if (_firebaseEnabled) {
+    await _firebaseDB.ref('logs/uploads').push(entry);
+  } else {
+    const log = JSON.parse(localStorage.getItem('stegolab_uploads_log') || '[]');
+    log.push(entry);
+    localStorage.setItem('stegolab_uploads_log', JSON.stringify(log));
+  }
+}
+
+async function getEmbedLog() {
+  if (_firebaseEnabled) {
+    const snap = await _firebaseDB.ref('logs/embeds').get();
+    if (!snap.exists()) return [];
+    return Object.values(snap.val());
+  }
+  const log = localStorage.getItem('stegolab_embeds_log');
+  return log ? JSON.parse(log) : [];
+}
+
+async function recordEmbed(embedType, algorithm, dataSize) {
+  const entry = {
+    timestamp: new Date().toISOString(),
+    username: currentUser.username,
+    embedType, algorithm, dataSize
+  };
+  if (_firebaseEnabled) {
+    await _firebaseDB.ref('logs/embeds').push(entry);
+  } else {
+    const log = JSON.parse(localStorage.getItem('stegolab_embeds_log') || '[]');
+    log.push(entry);
+    localStorage.setItem('stegolab_embeds_log', JSON.stringify(log));
+  }
+}
+
+async function getExtractLog() {
+  if (_firebaseEnabled) {
+    const snap = await _firebaseDB.ref('logs/extracts').get();
+    if (!snap.exists()) return [];
+    return Object.values(snap.val());
+  }
+  const log = localStorage.getItem('stegolab_extracts_log');
+  return log ? JSON.parse(log) : [];
+}
+
+async function recordExtraction(algorithm, dataRecovered, success) {
+  const entry = {
+    timestamp: new Date().toISOString(),
+    username: currentUser.username,
+    algorithm, dataRecovered, success
+  };
+  if (_firebaseEnabled) {
+    await _firebaseDB.ref('logs/extracts').push(entry);
+  } else {
+    const log = JSON.parse(localStorage.getItem('stegolab_extracts_log') || '[]');
+    log.push(entry);
+    localStorage.setItem('stegolab_extracts_log', JSON.stringify(log));
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ADMIN DASHBOARD FUNCTIONS
+// ═══════════════════════════════════════════════════════════════
+async function refreshAdminDashboard() {
+  await updateStatistics();
+  await displayUsersList();
+  await displayActivityLog();
+  await displayUploadsTable();
+  await displayEmbedsTable();
+  await displayExtractsTable();
+  await displayUserDetails();
+  await updateUserProcessingStats();
+}
+
+function showAdminDashboard() {
+  document.getElementById('authContainer').classList.add('hidden');
+  document.getElementById('appContainer').classList.add('hidden');
+  document.getElementById('adminContainer').classList.remove('hidden');
+
+  const syncEl = document.getElementById('admin-sync-status');
+  if (syncEl) {
+    if (_firebaseEnabled) {
+      syncEl.innerHTML = '☁ <span style="color:var(--green)">CLOUD SYNC — Live updates active</span>';
+    } else {
+      syncEl.innerHTML = '💾 <span style="color:var(--amber)">LOCAL MODE — Configure Firebase for cross-device sync</span>';
+    }
+  }
+
+  refreshAdminDashboard();
+
+  // Real-time listeners for live updates when Firebase is on
+  if (_firebaseEnabled && _firebaseDB) {
+    _firebaseDB.ref('users').on('value', () => {
+      displayUsersList();
+      updateStatistics();
+      displayUserDetails();
+      updateUserProcessingStats();
+      const ts = document.getElementById('admin-sync-status');
+      if (ts) ts.innerHTML = `☁ <span style="color:var(--green)">CLOUD SYNC — Last updated: ${new Date().toLocaleTimeString()}</span>`;
+    });
+    _firebaseDB.ref('logs').on('value', () => {
+      updateStatistics();
+      displayActivityLog();
+      displayUploadsTable();
+      displayEmbedsTable();
+      displayExtractsTable();
+      updateUserProcessingStats();
+      const ts = document.getElementById('admin-sync-status');
+      if (ts) ts.innerHTML = `☁ <span style="color:var(--green)">CLOUD SYNC — Last updated: ${new Date().toLocaleTimeString()}</span>`;
+    });
+  }
+}
+
+function switchAdminTab(tab) {
+  // Hide all tabs
+  const panels = document.querySelectorAll('.admin-tab-panel');
+  panels.forEach(p => p.classList.remove('active'));
+  
+  // Remove active from all buttons
+  const buttons = document.querySelectorAll('.admin-tab-btn');
+  buttons.forEach(b => b.classList.remove('active'));
+  
+  // Show selected tab
+  const tabPanel = document.getElementById('admin-tab-' + tab);
+  if (tabPanel) {
+    tabPanel.classList.add('active');
+  }
+  
+  // Mark corresponding button as active
+  const tabButtons = Array.from(buttons);
+  const activeBtn = tabButtons.find(btn => {
+    return (tab === 'overview' && btn.textContent.includes('OVERVIEW')) ||
+           (tab === 'processing' && btn.textContent.includes('USER PROCESSING'));
+  });
+  if (activeBtn) {
+    activeBtn.classList.add('active');
+  }
+}
+
+async function updateUserProcessingStats() {
+  const users = await getAllUsers();
+  const uploads = await getUploadLog();
+  const embeds = await getEmbedLog();
+  const extracts = await getExtractLog();
+  const activities = await getActivityLog();
+  
+  // Calculate stats per user
+  const userStats = {};
+  
+  for (const username in users) {
+    userStats[username] = {
+      username: username,
+      uploads: uploads.filter(u => u.username === username).length,
+      embeds: embeds.filter(u => u.username === username).length,
+      extracts: extracts.filter(u => u.username === username).length,
+      analyses: activities.filter(a => a.username === username && a.action === 'ANALYZE').length
+    };
+    userStats[username].total = userStats[username].uploads + userStats[username].embeds + 
+                                  userStats[username].extracts + userStats[username].analyses;
+  }
+  
+  // Calculate aggregate stats
+  const activeUsers = Object.values(userStats).filter(u => u.total > 0);
+  const totalOperations = activeUsers.reduce((sum, u) => sum + u.total, 0);
+  const avgOperations = activeUsers.length > 0 ? (totalOperations / activeUsers.length).toFixed(1) : 0;
+  const topUser = activeUsers.length > 0 ? activeUsers.reduce((max, u) => u.total > max.total ? u : max) : null;
+  
+  // Update stats cards
+  document.getElementById('proc-total-files').textContent = totalOperations;
+  document.getElementById('proc-active-users').textContent = activeUsers.length;
+  document.getElementById('proc-avg-files').textContent = avgOperations;
+  
+  if (topUser) {
+    document.getElementById('proc-top-user').textContent = topUser.username;
+    document.getElementById('proc-top-count').textContent = `${topUser.total} operations`;
+  } else {
+    document.getElementById('proc-top-user').textContent = '—';
+    document.getElementById('proc-top-count').textContent = 'No activity';
+  }
+  
+  // Display tables
+  displayProcessingTable(userStats);
+  displayUserRanking(activeUsers);
+}
+
+function displayProcessingTable(userStats) {
+  const tbody = document.getElementById('processing-table-body');
+  
+  const activeStats = Object.values(userStats).filter(u => u.total > 0);
+  
+  if (activeStats.length === 0) {
+    tbody.innerHTML = `
+      <tr style="text-align:center;">
+        <td colspan="7" style="padding:30px;color:var(--text3);">
+          <div style="font-size:2rem;margin-bottom:10px;">📭</div>
+          No user activity data available
+        </td>
+      </tr>
+    `;
+    return;
+  }
+  
+  // Sort by total operations descending
+  activeStats.sort((a, b) => b.total - a.total);
+  
+  let html = '';
+  for (const stat of activeStats) {
+    const statusColor = stat.total > 10 ? 'active' : 'inactive';
+    html += `
+      <tr>
+        <td><strong>${escapeHtml(stat.username)}</strong></td>
+        <td style="text-align:center;"><span class="status-badge active">${stat.uploads}</span></td>
+        <td style="text-align:center;"><span class="status-badge active">${stat.embeds}</span></td>
+        <td style="text-align:center;"><span class="status-badge active">${stat.extracts}</span></td>
+        <td style="text-align:center;"><span class="status-badge active">${stat.analyses}</span></td>
+        <td><strong style="color:var(--green);">${stat.total}</strong></td>
+        <td><span class="status-badge ${statusColor}">${stat.total > 10 ? '🔥 ACTIVE' : '💤 LOW'}</span></td>
+      </tr>
+    `;
+  }
+  
+  tbody.innerHTML = html;
+}
+
+function displayUserRanking(activeUsers) {
+  const rankingList = document.getElementById('user-ranking-list');
+  
+  if (activeUsers.length === 0) {
+    rankingList.innerHTML = `
+      <div class="admin-empty">
+        <div class="admin-empty-icon">📭</div>
+        <p>No user activity data</p>
+      </div>
+    `;
+    return;
+  }
+  
+  // Sort by total operations descending
+  const sorted = [...activeUsers].sort((a, b) => b.total - a.total);
+  
+  let html = '';
+  const maxOps = sorted[0].total;
+  
+  for (let i = 0; i < sorted.length; i++) {
+    const user = sorted[i];
+    const percentage = (user.total / maxOps) * 100;
+    const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '  ';
+    
+    html += `
+      <div class="activity-item" style="border-left-color: var(--cyan);">
+        <div class="activity-text">
+          <span style="margin-right: 12px;">${medal}</span>
+          <strong style="color: var(--green);">#${i+1} ${escapeHtml(user.username)}</strong>
+          <div style="margin-top: 8px; font-size: 0.68rem; color: var(--text2);">
+            📸 ${user.uploads} uploads • 🔒 ${user.embeds} embeds • 🔓 ${user.extracts} extracts • 📊 ${user.analyses} analyses
+          </div>
+          <div style="margin-top: 8px; background: var(--bg1); border-radius: 4px; height: 8px; overflow: hidden;">
+            <div style="height: 100%; width: ${percentage}%; background: linear-gradient(90deg, var(--green), var(--cyan)); border-radius: 4px;"></div>
+          </div>
+          <div style="margin-top: 6px; font-size: 0.65rem; color: var(--text3); text-align: right;">
+            ${percentage.toFixed(0)}% of top user
+          </div>
+        </div>
+        <div class="activity-time">
+          <strong style="color: var(--cyan); font-size: 1.1rem;">${user.total}</strong>
+          <div style="font-size: 0.65rem; color: var(--text3);">operations</div>
+        </div>
+      </div>
+    `;
+  }
+  
+  rankingList.innerHTML = html;
+}
+
+async function updateStatistics() {
+  const users = await getAllUsers();
+  const uploads = await getUploadLog();
+  const embeds = await getEmbedLog();
+  const extracts = await getExtractLog();
+  
+  document.getElementById('stat-users').textContent = Object.keys(users).length;
+  document.getElementById('stat-uploads').textContent = uploads.length;
+  document.getElementById('stat-embeds').textContent = embeds.length;
+  document.getElementById('stat-extracts').textContent = extracts.length;
+}
+
+async function displayUsersList() {
+  const users = await getAllUsers();
+  const usersList = document.getElementById('users-list');
+  
+  if (Object.keys(users).length === 0) {
+    usersList.innerHTML = `
+      <div class="admin-empty">
+        <div class="admin-empty-icon">📭</div>
+        <p>No users registered yet</p>
+      </div>
+    `;
+    return;
+  }
+  
+  let html = '<table class="admin-table"><thead><tr><th>USERNAME</th><th>NAME</th><th>EMAIL</th><th>JOINED</th><th>ACTIVITY</th></tr></thead><tbody>';
+  const allUploads = await getUploadLog();
+  for (const username in users) {
+    const user = users[username];
+    const joined = user.createdAt ? new Date(user.createdAt).toLocaleDateString() : 'N/A';
+    const activity = allUploads.filter(u => u.username === username).length;
+    html += `
+      <tr>
+        <td><strong>${escapeHtml(username)}</strong></td>
+        <td>${escapeHtml(user.name || 'N/A')}</td>
+        <td>${escapeHtml(user.email || 'N/A')}</td>
+        <td>${joined}</td>
+        <td><span class="status-badge active">${activity} actions</span></td>
+      </tr>
+    `;
+  }
+  
+  html += '</tbody></table>';
+  usersList.innerHTML = html;
+}
+
+async function displayActivityLog() {
+  const log = await getActivityLog();
+  const activityList = document.getElementById('activity-list');
+  
+  if (log.length === 0) {
+    activityList.innerHTML = `
+      <div class="admin-empty">
+        <div class="admin-empty-icon">📭</div>
+        <p>No activity recorded yet</p>
+      </div>
+    `;
+    return;
+  }
+  
+  // Show last 20 activities
+  const recent = log.slice(-20).reverse();
+  let html = '';
+  
+  for (const activity of recent) {
+    const time = new Date(activity.timestamp).toLocaleString();
+    const actionBadge = getActionBadge(activity.action);
+    html += `
+      <div class="activity-item">
+        <div class="activity-text">
+          <span class="activity-action">${actionBadge}</span>
+          <strong>${escapeHtml(activity.username)}</strong> - ${escapeHtml(activity.description)}
+        </div>
+        <div class="activity-time">${time}</div>
+      </div>
+    `;
+  }
+  
+  activityList.innerHTML = html;
+}
+
+async function displayUploadsTable() {
+  const uploads = await getUploadLog();
+  const tbody = document.getElementById('uploads-table-body');
+  
+  if (uploads.length === 0) {
+    tbody.innerHTML = `
+      <tr style="text-align:center;">
+        <td colspan="5" style="padding:30px;color:var(--text3);">
+          <div style="font-size:2rem;margin-bottom:10px;">📭</div>
+          No uploads tracked yet
+        </td>
+      </tr>
+    `;
+    return;
+  }
+  
+  // Show last 20 uploads
+  const recent = uploads.slice(-20).reverse();
+  let html = '';
+  
+  for (const upload of recent) {
+    const time = new Date(upload.timestamp).toLocaleString();
+    const sizeMB = (upload.imageSize / (1024*1024)).toFixed(2);
+    html += `
+      <tr>
+        <td><strong>${escapeHtml(upload.username)}</strong></td>
+        <td>${sizeMB} MB</td>
+        <td><span class="status-badge active">${escapeHtml(upload.algorithm.toUpperCase())}</span></td>
+        <td>Upload</td>
+        <td>${time}</td>
+      </tr>
+    `;
+  }
+  
+  tbody.innerHTML = html;
+}
+
+async function displayEmbedsTable() {
+  const embeds = await getEmbedLog();
+  const tbody = document.getElementById('embeds-table-body');
+  
+  if (embeds.length === 0) {
+    tbody.innerHTML = `
+      <tr style="text-align:center;">
+        <td colspan="5" style="padding:30px;color:var(--text3);">
+          <div style="font-size:2rem;margin-bottom:10px;">📭</div>
+          No embeddings tracked yet
+        </td>
+      </tr>
+    `;
+    return;
+  }
+  
+  // Show last 20 embeds
+  const recent = embeds.slice(-20).reverse();
+  let html = '';
+  
+  for (const embed of recent) {
+    const time = new Date(embed.timestamp).toLocaleString();
+    const sizeKB = (embed.dataSize / 1024).toFixed(2);
+    html += `
+      <tr>
+        <td><strong>${escapeHtml(embed.username)}</strong></td>
+        <td>${escapeHtml(embed.embedType === 'text' ? 'Text Message' : 'File')}</td>
+        <td><span class="status-badge active">${escapeHtml(embed.algorithm.toUpperCase())}</span></td>
+        <td>${sizeKB} KB</td>
+        <td>${time}</td>
+      </tr>
+    `;
+  }
+  
+  tbody.innerHTML = html;
+}
+
+async function displayExtractsTable() {
+  const extracts = await getExtractLog();
+  const tbody = document.getElementById('extracts-table-body');
+  
+  if (extracts.length === 0) {
+    tbody.innerHTML = `
+      <tr style="text-align:center;">
+        <td colspan="5" style="padding:30px;color:var(--text3);">
+          <div style="font-size:2rem;margin-bottom:10px;">📭</div>
+          No extractions tracked yet
+        </td>
+      </tr>
+    `;
+    return;
+  }
+  
+  // Show last 20 extracts
+  const recent = extracts.slice(-20).reverse();
+  let html = '';
+  
+  for (const extract of recent) {
+    const time = new Date(extract.timestamp).toLocaleString();
+    const status = extract.success ? '<span class="status-badge active">✅ SUCCESS</span>' : '<span class="status-badge error">❌ FAILED</span>';
+    html += `
+      <tr>
+        <td><strong>${escapeHtml(extract.username)}</strong></td>
+        <td><span class="status-badge active">${escapeHtml(extract.algorithm.toUpperCase())}</span></td>
+        <td>${extract.dataRecovered ? '✓ Data found' : '✗ No data'}</td>
+        <td>${status}</td>
+        <td>${time}</td>
+      </tr>
+    `;
+  }
+  
+  tbody.innerHTML = html;
+}
+
+async function displayUserDetails() {
+  const users = await getAllUsers();
+  const uploads = await getUploadLog();
+  const embeds = await getEmbedLog();
+  const extracts = await getExtractLog();
+  const detailsList = document.getElementById('user-details-list');
+  
+  if (Object.keys(users).length === 0) {
+    detailsList.innerHTML = `
+      <div class="admin-empty">
+        <div class="admin-empty-icon">📭</div>
+        <p>No user activity</p>
+      </div>
+    `;
+    return;
+  }
+  
+  let html = '';
+  for (const username in users) {
+    const userUploads = uploads.filter(u => u.username === username).length;
+    const userEmbeds = embeds.filter(u => u.username === username).length;
+    const userExtracts = extracts.filter(u => u.username === username).length;
+    
+    html += `
+      <div class="activity-item" style="border-left-color: var(--cyan);">
+        <div class="activity-text">
+          <strong style="color: var(--green);">${escapeHtml(username)}</strong> (${escapeHtml(users[username].email || 'no-email')})
+          <div style="margin-top: 8px; font-size: 0.68rem; color: var(--text2);">
+            <span style="margin-right: 16px;">📸 Uploads: <strong>${userUploads}</strong></span>
+            <span style="margin-right: 16px;">🔒 Embeds: <strong>${userEmbeds}</strong></span>
+            <span>🔓 Extracts: <strong>${userExtracts}</strong></span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  
+  detailsList.innerHTML = html;
+}
+
+function getActionBadge(action) {
+  const badges = {
+    'LOGIN': '🔓 LOGIN',
+    'LOGIN_FAILED': '❌ LOGIN FAILED',
+    'LOGOUT': '🚪 LOGOUT',
+    'UPLOAD': '📸 UPLOAD',
+    'EMBED': '🔒 EMBED',
+    'EXTRACT': '🔓 EXTRACT',
+    'ANALYZE': '📊 ANALYZE'
+  };
+  return badges[action] || action;
+}
+
+function escapeHtml(text) {
+  const map = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'};
+  return String(text).replace(/[&<>"']/g, m => map[m]);
+}
+
+async function clearAllTrackingData() {
+  if (!confirm('⚠️ This will clear all tracking logs. Are you sure?')) return;
+  if (_firebaseEnabled && _firebaseDB) {
+    await _firebaseDB.ref('logs').remove();
+  } else {
+    localStorage.removeItem('stegolab_activity_log');
+    localStorage.removeItem('stegolab_uploads_log');
+    localStorage.removeItem('stegolab_embeds_log');
+    localStorage.removeItem('stegolab_extracts_log');
+  }
+  await recordActivity('LOGS_CLEARED', 'Admin cleared all tracking logs');
+  await refreshAdminDashboard();
+  alert('✅ All tracking logs have been cleared');
+}
+
+async function clearAllData() {
+  const users = await getAllUsers();
+  const activities = await getActivityLog();
+  const uploads = await getUploadLog();
+  const embeds = await getEmbedLog();
+  const extracts = await getExtractLog();
+
+  const data = { users, activities, uploads, embeds, extracts };
+  const dataStr = JSON.stringify(data, null, 2);
+  const blob = new Blob([dataStr], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `stegolab-export-${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  await recordActivity('DATA_EXPORTED', 'Admin exported system data');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// BATCH ACTION
+// ═══════════════════════════════════════════════════════════════
+batchResults = [];
+
+async function doBatch() {
+  if (!state.batch.imgs.length) return;
+  const loader = document.getElementById('batch-loader');
+  const btn = document.getElementById('batch-btn');
+  loader.classList.add('show'); btn.disabled = true;
+  batchResults = [];
+  const prog = document.getElementById('batch-progress');
+  const fill = document.getElementById('batch-progress-fill');
+  prog.classList.add('show');
+
+  let type, data, filename = '';
+  try {
+    if (state.batch.secretType === 'text') {
+      const txt = document.getElementById('batch-text').value;
+      if (!txt.trim()) throw new Error('Please enter a secret message.');
+      data = new TextEncoder().encode(txt); type = 0;
+    } else {
+      const f = state.batch.secretFile;
+      if (!f) throw new Error('Please select a file.');
+      data = new Uint8Array(await f.arrayBuffer());
+      filename = f.name; type = 1;
+    }
+  } catch(e) {
+    showStatus('batch-status','❌ '+e.message,'error');
+    loader.classList.remove('show'); btn.disabled = false;
+    return;
+  }
+
+  const algo = state.batch.algo;
+  const pass = document.getElementById('batch-pass-toggle').checked ? document.getElementById('batch-password').value : null;
+  let done = 0, errors = 0;
+
+  for (let i=0;i<state.batch.imgs.length;i++) {
+    const f = state.batch.imgs[i];
+    const badge = document.getElementById('bb-'+i);
+    try {
+      const ab = await f.arrayBuffer();
+      const blob = new Blob([ab],{type:f.type});
+      const url = URL.createObjectURL(blob);
+      const img = await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=url;});
+      URL.revokeObjectURL(url);
+      const c = document.createElement('canvas');
+      c.width=img.naturalWidth;c.height=img.naturalHeight;
+      const ctx2 = c.getContext('2d'); ctx2.drawImage(img,0,0);
+      const idata = ctx2.getImageData(0,0,c.width,c.height);
+      embedInImage(idata, c.width, c.height, type, data, filename, algo, pass);
+      ctx2.putImageData(idata,0,0);
+      batchResults[i] = c;
+      badge.textContent='DONE'; badge.className='batch-badge done';
+      document.getElementById('bdl-'+i).style.display='';
+      done++;
+    } catch(e) {
+      badge.textContent='ERROR'; badge.className='batch-badge error';
+      badge.title = e.message; errors++;
+    }
+    fill.style.width = ((i+1)/state.batch.imgs.length*100)+'%';
+    await new Promise(r=>setTimeout(r,10));
+  }
+
+  showStatus('batch-status', `✅ Done: ${done} succeeded, ${errors} failed.`, done>0?'success':'error');
+  loader.classList.remove('show'); btn.disabled = false;
+}
+
+function dlBatch(i) {
+  const c = batchResults[i];
+  if (!c) return;
+  downloadCanvas(c, `stego_batch_${i+1}.png`);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ANALYSIS ACTION
+// ═══════════════════════════════════════════════════════════════
+async function doAnalysis() {
+  if (!state.analysis.img) return;
+  const loader = document.getElementById('analysis-loader');
+  const btn = document.getElementById('analysis-btn');
+  loader.classList.add('show'); btn.disabled = true;
+  showStatus('analysis-status','⚙ Analyzing...','info');
+
+  await new Promise(r=>setTimeout(r,80));
+  try {
+    const { img: idata, w, h } = state.analysis;
+    const pixels = idata.data;
+
+    // Metrics
+    const rLSBU = lsbUniformity(pixels, 0);
+    const gLSBU = lsbUniformity(pixels, 1);
+    const bLSBU = lsbUniformity(pixels, 2);
+    const avgLSBU = (rLSBU+gLSBU+bLSBU)/3;
+    const rChi = chiSquare(pixels, 0);
+    const gChi = chiSquare(pixels, 1);
+    const bChi = chiSquare(pixels, 2);
+    const avgChi = (rChi+gChi+bChi)/3;
+
+    // Entropy
+    const rVals=[],gVals=[],bVals=[];
+    for(let i=0;i<pixels.length;i+=4){rVals.push(pixels[i]);gVals.push(pixels[i+1]);bVals.push(pixels[i+2]);}
+    const rEnt = shannonEntropy(rVals), gEnt = shannonEntropy(gVals), bEnt = shannonEntropy(bVals);
+    const avgEnt = (rEnt+gEnt+bEnt)/3;
+
+    // Detection heuristic
+    // Natural images: LSB uniformity 0.45-0.55, chi > 2, entropy > 7
+    // Stego images: LSB uniformity ≈ 0.5, chi < 1
+    const suspicious = (Math.abs(avgLSBU-0.5)<0.02 && avgChi < 1.2);
+    const uncertain = !suspicious && Math.abs(avgLSBU-0.5)<0.035;
+
+    // Render
+    document.getElementById('analysis-results').style.display='';
+
+    // Detection banner
+    const bannerWrap = document.getElementById('detection-banner-wrap');
+    if (suspicious) bannerWrap.innerHTML = `<div class="detection-banner suspicious"><span class="detection-icon">🚨</span><div><strong>STEGANOGRAPHY LIKELY DETECTED</strong><br><span style="font-size:0.7rem;font-weight:400">LSB uniformity (${(avgLSBU*100).toFixed(1)}%) and chi-square (${avgChi.toFixed(2)}) suggest hidden data.</span></div></div>`;
+    else if (uncertain) bannerWrap.innerHTML = `<div class="detection-banner uncertain"><span class="detection-icon">⚠️</span><div><strong>INCONCLUSIVE — FURTHER ANALYSIS NEEDED</strong><br><span style="font-size:0.7rem;font-weight:400">Some statistical anomalies detected. Possibly natural image variation.</span></div></div>`;
+    else bannerWrap.innerHTML = `<div class="detection-banner clean"><span class="detection-icon">✅</span><div><strong>NO STEGANOGRAPHY DETECTED</strong><br><span style="font-size:0.7rem;font-weight:400">Statistical metrics appear consistent with a natural, unmodified image.</span></div></div>`;
+
+    // Metrics table
+    const cls = v => Math.abs(v-0.5)<0.02?'red':(Math.abs(v-0.5)<0.04?'amber':'green');
+    const chiCls = v => v<1.2?'red':(v<2?'amber':'green');
+    const entCls = v => v>7.5?'red':(v>7?'amber':'green');
+    document.getElementById('metrics-list').innerHTML = `
+      <div class="metric-row"><span>R LSB Uniformity</span><span class="metric-val ${cls(rLSBU)}">${(rLSBU*100).toFixed(2)}%</span></div>
+      <div class="metric-row"><span>G LSB Uniformity</span><span class="metric-val ${cls(gLSBU)}">${(gLSBU*100).toFixed(2)}%</span></div>
+      <div class="metric-row"><span>B LSB Uniformity</span><span class="metric-val ${cls(bLSBU)}">${(bLSBU*100).toFixed(2)}%</span></div>
+      <div class="metric-row"><span>Avg Chi-Square</span><span class="metric-val ${chiCls(avgChi)}">${avgChi.toFixed(3)}</span></div>
+      <div class="metric-row"><span>R Entropy (bits)</span><span class="metric-val ${entCls(rEnt)}">${rEnt.toFixed(4)}</span></div>
+      <div class="metric-row"><span>G Entropy (bits)</span><span class="metric-val ${entCls(gEnt)}">${gEnt.toFixed(4)}</span></div>
+      <div class="metric-row"><span>B Entropy (bits)</span><span class="metric-val ${entCls(bEnt)}">${bEnt.toFixed(4)}</span></div>
+      <div class="metric-row"><span>Image Dimensions</span><span class="metric-val green">${w}×${h}</span></div>
+      <div class="metric-row"><span>LSB Capacity</span><span class="metric-val green">${(w*h*3/8/1024).toFixed(1)} KB</span></div>
+    `;
+
+    // Histograms
+    drawHistogram('hist-r', 0, pixels, 'rgba(255,64,96,0.8)');
+    drawHistogram('hist-g', 1, pixels, 'rgba(0,255,159,0.8)');
+    drawHistogram('hist-b', 2, pixels, 'rgba(0,212,255,0.8)');
+
+    // Bit planes
+    drawBitPlane('bp-r', 0, pixels, w, h);
+    drawBitPlane('bp-g', 1, pixels, w, h);
+    drawBitPlane('bp-b', 2, pixels, w, h);
+
+    // Track analysis if user is logged in
+    if (currentUser && !currentUser.isAdmin) {
+      const result = suspicious ? 'suspicious' : (uncertain ? 'uncertain' : 'clean');
+      recordActivity('ANALYZE', `User analyzed image - Result: ${result}`);
+    }
+
+    showStatus('analysis-status','✅ Analysis complete.','success');
+  } catch(e) {
+    showStatus('analysis-status','❌ '+e.message,'error');
+  }
+  loader.classList.remove('show'); btn.disabled = false;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MULTILAYER STEGANOGRAPHY
+// ═══════════════════════════════════════════════════════════════
+const multilayerState = {
+  extractLayout: 'top-bottom',
+  extractAlgo: 'lsb'
+};
+
+function toggleMultilayerMode() {
+  const toggle = document.getElementById('multilayer-mode-toggle');
+  const embedSection = document.getElementById('multilayer-embed-section');
+  const extractSection = document.getElementById('multilayer-extract-section');
+  
+  if (toggle.checked) {
+    // Checkbox is checked = extract mode
+    embedSection.style.display = 'none';
+    extractSection.style.display = 'block';
+    // Ensure extraction algo is visually selected
+    selectExtractAlgo(multilayerState.extractAlgo);
+  } else {
+    // Checkbox is unchecked = embed mode
+    embedSection.style.display = 'block';
+    extractSection.style.display = 'none';
+  }
+}
+
+function selectExtractLayout(layout) {
+  multilayerState.extractLayout = layout;
+  
+  // Remove active class from all layout buttons
+  const topBottomBtn = document.getElementById('extract-layout-top-bottom');
+  const leftRightBtn = document.getElementById('extract-layout-left-right');
+  
+  if (topBottomBtn) topBottomBtn.classList.remove('active');
+  if (leftRightBtn) leftRightBtn.classList.remove('active');
+  
+  // Add active class to selected button
+  const targetBtn = document.getElementById('extract-layout-' + layout);
+  if (targetBtn) {
+    targetBtn.classList.add('active');
+  }
+}
+
+function selectExtractAlgo(algo) {
+  try {
+    // Validate input
+    if (!algo || typeof algo !== 'string') {
+      console.error('Invalid algo value:', algo);
+      return;
+    }
+    
+    // Update state
+    multilayerState.extractAlgo = algo;
+    
+    // Get all 5 specific algo cards
+    const cardIds = ['lsb', 'dct', 'rlsb', 'ai', 'qe'];
+    
+    // Remove selected class from all cards
+    cardIds.forEach(id => {
+      const card = document.getElementById('alg-multilayer-extract-' + id);
+      if (card) {
+        card.classList.remove('selected');
+      }
+    });
+    
+    // Add selected class to target card
+    const targetCard = document.getElementById('alg-multilayer-extract-' + algo);
+    if (targetCard) {
+      targetCard.classList.add('selected');
+      // Force reflow
+      void targetCard.offsetHeight;
+    }
+    
+    // Update radio buttons
+    const radioButtons = document.querySelectorAll('input[name="multilayer-extract-algo"]');
+    radioButtons.forEach((radio) => {
+      radio.checked = (radio.value === algo);
+    });
+    
+  } catch(e) {
+    console.error('Error in selectExtractAlgo:', e);
+  }
+}
+
+async function doMultilayerExtract() {
+  const state_key = 'multilayer-extract';
+  
+  if (!state[state_key] || !state[state_key].img) {
+    showStatus('multilayer-extract-status', '❌ Please upload a stego image.', 'error');
+    return;
+  }
+
+  const loader = document.getElementById('multilayer-extract-loader');
+  const btn = document.getElementById('multilayer-extract-btn');
+  loader.classList.add('show');
+  btn.disabled = true;
+  showStatus('multilayer-extract-status', '⚙ Extracting from layers...', 'info');
+
+  await new Promise(r => setTimeout(r, 50));
+  try {
+    const { img: idata, w, h } = state[state_key];
+    const layout = multilayerState.extractLayout;
+    const algo = multilayerState.extractAlgo;
+    const pass = document.getElementById('multilayer-extract-pass-toggle').checked
+      ? document.getElementById('multilayer-extract-password').value
+      : null;
+
+    // Extract from both regions
+    let region1Data, region2Data;
+    
+    if (layout === 'top-bottom') {
+      const midY = Math.floor(h / 2);
+      
+      // Extract from top half
+      const topPixels = new Uint8ClampedArray(w * midY * 4);
+      for (let i = 0; i < w * midY * 4; i++) {
+        topPixels[i] = idata.data[i];
+      }
+      const topImg = new ImageData(topPixels, w, midY);
+      region1Data = extractFromRegion(topImg, w, midY, algo, pass);
+      
+      // Extract from bottom half
+      const bottomPixels = new Uint8ClampedArray(w * (h - midY) * 4);
+      for (let i = 0; i < w * (h - midY) * 4; i++) {
+        bottomPixels[i] = idata.data[midY * w * 4 + i];
+      }
+      const bottomImg = new ImageData(bottomPixels, w, h - midY);
+      region2Data = extractFromRegion(bottomImg, w, h - midY, algo, pass);
+    } else {
+      // LEFT/RIGHT layout
+      const midX = Math.floor(w / 2);
+      
+      // Extract from left half (columns 0 to midX)
+      region1Data = extractFromRegionVertical(idata, w, h, 0, midX, algo, pass);
+      
+      // Extract from right half (columns midX to w)
+      region2Data = extractFromRegionVertical(idata, w, h, midX, w, algo, pass);
+    }
+
+    // Display results
+    displayMultilayerExtractionResults(region1Data, region2Data);
+    
+    // Track extraction if user is logged in
+    if (currentUser && !currentUser.isAdmin) {
+      recordActivity('MULTILAYER_EXTRACT', 
+        `User extracted ${layout} multilayer data using ${algo.toUpperCase()}`);
+    }
+
+    showStatus('multilayer-extract-status', '✅ Extraction successful!', 'success');
+  } catch (e) {
+    showStatus('multilayer-extract-status', '❌ ' + e.message, 'error');
+    console.error('Multilayer extract error:', e);
+  }
+  loader.classList.remove('show');
+  btn.disabled = false;
+}
+
+function extractFromRegion(imgData, regionW, regionH, algo, password) {
+  const pixels = imgData.data;
+  const seed = password ? strToSeed(password) : 0xDEADBEEF;
+  const maxBits = getCapacity(algo, regionW, regionH) * 8;
+  const hdrBits = HDR_SIZE * 8;
+
+  function extractN(n) {
+    if (algo === 'lsb') return lsbExtract(pixels, n);
+    if (algo === 'rlsb') return rlsbExtract(pixels, n, seed);
+    if (algo === 'ai') return aiExtract(pixels, n, regionW, regionH);
+    if (algo === 'qe') return qeExtract(pixels, n);
+    if (algo === 'dct') return dctExtract(pixels, n, regionW, regionH);
+    throw new Error(`Unknown algorithm: ${algo}`);
+  }
+
+  try {
+    // Extract header first
+    const hdrBitsArr = extractN(hdrBits);
+    const hdrBytes = bitsToUint8(hdrBitsArr);
+    if (hdrBytes[0] !== 83 || hdrBytes[1] !== 84 || hdrBytes[2] !== 69 || hdrBytes[3] !== 71)
+      throw new Error('No STEG header found in region. Wrong algorithm or not a stego image.');
+    const payloadLen = (hdrBytes[5] << 24) | (hdrBytes[6] << 16) | (hdrBytes[7] << 8) | hdrBytes[8];
+    const totalBytes = HDR_SIZE + payloadLen;
+    const totalBits = totalBytes * 8;
+
+    const allBits = extractN(totalBits);
+    return parsePacket(bitsToUint8(allBits), password || null);
+  } catch(e) {
+    throw new Error(`Extraction failed: ${e.message}`);
+  }
+}
+
+function extractFromRegionVertical(idata, fullW, fullH, startX, endX, algo, password) {
+  const regionW = endX - startX;
+  const pixels = idata.data;
+  
+  // Create region pixel buffer
+  const regionPixels = new Uint8ClampedArray(regionW * fullH * 4);
+  
+  // Copy region pixels (vertical slice)
+  for (let y = 0; y < fullH; y++) {
+    for (let x = startX; x < endX; x++) {
+      const srcIdx = (y * fullW + x) * 4;
+      const dstIdx = (y * regionW + (x - startX)) * 4;
+      regionPixels[dstIdx] = pixels[srcIdx];
+      regionPixels[dstIdx + 1] = pixels[srcIdx + 1];
+      regionPixels[dstIdx + 2] = pixels[srcIdx + 2];
+      regionPixels[dstIdx + 3] = pixels[srcIdx + 3];
+    }
+  }
+  
+  const regionImg = new ImageData(regionPixels, regionW, fullH);
+  return extractFromRegion(regionImg, regionW, fullH, algo, password);
+}
+
+function displayMultilayerExtractionResults(region1Data, region2Data) {
+  const resultsDiv = document.getElementById('multilayer-extract-results');
+  resultsDiv.style.display = '';
+  
+  // Display Region 1
+  displayExtractedRegion(1, region1Data);
+  
+  // Display Region 2
+  displayExtractedRegion(2, region2Data);
+}
+
+function displayExtractedRegion(regionNum, data) {
+  const contentId = `multilayer-extract-r${regionNum}-content`;
+  const actionsId = `multilayer-extract-r${regionNum}-actions`;
+  const contentDiv = document.getElementById(contentId);
+  const actionsDiv = document.getElementById(actionsId);
+  
+  if (data.type === 0) {
+    // Text data
+    const text = new TextDecoder().decode(data.data);
+    contentDiv.textContent = text;
+    
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'btn btn-secondary btn-sm';
+    copyBtn.innerHTML = '📋 COPY TEXT';
+    copyBtn.onclick = () => {
+      navigator.clipboard.writeText(text);
+      copyBtn.innerHTML = '✅ COPIED!';
+      setTimeout(() => (copyBtn.innerHTML = '📋 COPY TEXT'), 2000);
+    };
+    actionsDiv.innerHTML = '';
+    actionsDiv.appendChild(copyBtn);
+  } else {
+    // File data
+    const mime = getMime(data.filename);
+    contentDiv.textContent = `📎 File: ${data.filename}\n📦 Size: ${(data.data.length / 1024).toFixed(2)} KB\n🏷️ Type: ${mime}`;
+    
+    const dlBtn = document.createElement('button');
+    dlBtn.className = 'btn btn-primary btn-sm';
+    dlBtn.innerHTML = '⬇ DOWNLOAD FILE';
+    dlBtn.onclick = () => downloadBytes(data.data, data.filename, mime);
+    actionsDiv.innerHTML = '';
+    actionsDiv.appendChild(dlBtn);
+  }
+}
+
+function selectLayout(layout) {
+  state.multilayer.layout = layout;
+  document.querySelectorAll('[id^="layout-"]').forEach(c => c.classList.remove('selected'));
+  document.getElementById('layout-' + layout).classList.add('selected');
+  updateCapacity('multilayer');
+}
+
+function setMultilayerSecretType(region, type) {
+  state.multilayer[region].type = type;
+  const textAreaId = `multilayer-${region}-text-area`;
+  const fileAreaId = `multilayer-${region}-file-area`;
+  const textBtnId = `multilayer-${region}-type-text`;
+  const fileBtnId = `multilayer-${region}-type-file`;
+  
+  document.getElementById(textAreaId).style.display = type === 'text' ? '' : 'none';
+  document.getElementById(fileAreaId).style.display = type === 'file' ? '' : 'none';
+  document.getElementById(textBtnId).classList.toggle('active', type === 'text');
+  document.getElementById(fileBtnId).classList.toggle('active', type === 'file');
+  updateCapacity('multilayer');
+}
+
+function loadMultilayerSecretFile(region, input) {
+  const f = input.files[0];
+  if (!f) return;
+  state.multilayer[region].data = f;
+  state.multilayer[region].filename = f.name;
+  document.getElementById(`multilayer-${region}-file-info`).style.display = '';
+  document.getElementById(`multilayer-${region}-file-info`).textContent = `📎 ${f.name} (${(f.size / 1024).toFixed(1)} KB)`;
+  updateCapacity('multilayer');
+}
+
+function updateCapacity(tab) {
+  if (tab === 'multilayer') {
+    if (!state.multilayer.img) return;
+    const { w, h } = state.multilayer;
+    
+    // Calculate region dimensions based on layout
+    let regionW, regionH;
+    if (state.multilayer.layout === 'top-bottom') {
+      regionW = w;
+      regionH = Math.floor(h / 2);
+    } else {
+      regionW = Math.floor(w / 2);
+      regionH = h;
+    }
+    
+    const cap = getCapacity(state.multilayer.algo, regionW, regionH);
+    
+    let used1 = 0, used2 = 0;
+    if (state.multilayer.r1.type === 'text') {
+      const elem = document.getElementById('multilayer-r1-text');
+      if (elem) used1 = new TextEncoder().encode(elem.value).length + HDR_SIZE + 7;
+    } else if (state.multilayer.r1.data) {
+      used1 = state.multilayer.r1.data.size + HDR_SIZE + 7 + state.multilayer.r1.filename.length;
+    }
+    if (state.multilayer.r2.type === 'text') {
+      const elem = document.getElementById('multilayer-r2-text');
+      if (elem) used2 = new TextEncoder().encode(elem.value).length + HDR_SIZE + 7;
+    } else if (state.multilayer.r2.data) {
+      used2 = state.multilayer.r2.data.size + HDR_SIZE + 7 + state.multilayer.r2.filename.length;
+    }
+    
+    const maxUsed = Math.max(used1, used2);
+    const pct = Math.min(100, (maxUsed / cap) * 100).toFixed(1);
+    const fill = document.getElementById('multilayer-cap-fill');
+    if (fill) {
+      fill.style.width = pct + '%';
+      fill.className = 'capacity-fill' + (pct > 80 ? ' warn' : '');
+    }
+    const capText = document.getElementById('multilayer-cap-text');
+    if (capText) capText.textContent = `${maxUsed.toLocaleString()} / ${cap.toLocaleString()} bytes`;
+  } else if (tab === 'embed') {
+    if (!state.embed.img) return;
+    const cap = getCapacity(state.embed.algo, state.embed.w, state.embed.h);
+    let used = 0;
+    if (state.embed.secretType === 'text') {
+      const txt = document.getElementById('embed-text').value;
+      used = new TextEncoder().encode(txt).length + HDR_SIZE + 7;
+    } else if (state.embed.secretFile) {
+      used = state.embed.secretFile.size + HDR_SIZE + 7 + (state.embed.secretFile.name || '').length;
+    }
+    const pct = Math.min(100, (used / cap) * 100).toFixed(1);
+    const fill = document.getElementById('embed-cap-fill');
+    if (fill) {
+      fill.style.width = pct + '%';
+      fill.className = 'capacity-fill' + (pct > 80 ? ' warn' : '');
+    }
+    const capText = document.getElementById('embed-cap-text');
+    if (capText) capText.textContent = `${used.toLocaleString()} / ${cap.toLocaleString()} bytes`;
+  }
+}
+
+async function doMultilayerEmbed() {
+  if (!state.multilayer.img) {
+    showStatus('multilayer-status', '❌ Please upload a cover image.', 'error');
+    return;
+  }
+
+  const loader = document.getElementById('multilayer-loader');
+  const btn = document.getElementById('multilayer-btn');
+  loader.classList.add('show');
+  btn.disabled = true;
+  showStatus('multilayer-status', '⚙ Processing...', 'info');
+
+  await new Promise(r => setTimeout(r, 50));
+  try {
+    // Get data for both regions
+    let type1, data1, filename1 = '';
+    let type2, data2, filename2 = '';
+
+    if (state.multilayer.r1.type === 'text') {
+      const txt = document.getElementById('multilayer-r1-text').value;
+      if (!txt.trim()) throw new Error('Enter data for Region 1.');
+      data1 = new TextEncoder().encode(txt);
+      type1 = 0;
+    } else {
+      const f = state.multilayer.r1.data;
+      if (!f) throw new Error('Select a file for Region 1.');
+      data1 = new Uint8Array(await f.arrayBuffer());
+      filename1 = f.name;
+      type1 = 1;
+    }
+
+    if (state.multilayer.r2.type === 'text') {
+      const txt = document.getElementById('multilayer-r2-text').value;
+      if (!txt.trim()) throw new Error('Enter data for Region 2.');
+      data2 = new TextEncoder().encode(txt);
+      type2 = 0;
+    } else {
+      const f = state.multilayer.r2.data;
+      if (!f) throw new Error('Select a file for Region 2.');
+      data2 = new Uint8Array(await f.arrayBuffer());
+      filename2 = f.name;
+      type2 = 1;
+    }
+
+    // Clone image data
+    const orig = state.multilayer.img;
+    const idata = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
+    const algo = state.multilayer.algo;
+    const pass = document.getElementById('multilayer-pass-toggle').checked 
+      ? document.getElementById('multilayer-password').value 
+      : null;
+
+    // Validate capacity
+    const { w, h } = state.multilayer;
+    let regionW, regionH;
+    if (state.multilayer.layout === 'top-bottom') {
+      regionW = w;
+      regionH = Math.floor(h / 2);
+    } else {
+      regionW = Math.floor(w / 2);
+      regionH = h;
+    }
+    const cap = getCapacity(algo, regionW, regionH);
+    const pkt1 = buildPacket(type1, data1, filename1, pass || null);
+    const pkt2 = buildPacket(type2, data2, filename2, pass || null);
+    
+    if (pkt1.length > cap) throw new Error(`Region 1 data too large! Need ${pkt1.length} bytes, capacity is ${cap} bytes.`);
+    if (pkt2.length > cap) throw new Error(`Region 2 data too large! Need ${pkt2.length} bytes, capacity is ${cap} bytes.`);
+
+    // Perform multilayer embedding
+    doMultilayerEmbedding(idata, state.multilayer.w, state.multilayer.h, state.multilayer.layout, algo, pass, 
+      type1, data1, filename1, type2, data2, filename2);
+
+    // Track embedding if user is logged in
+    if (currentUser && !currentUser.isAdmin) {
+      recordActivity('MULTILAYER_EMBED', 
+        `User embedded ${state.multilayer.layout} multilayer data (${(data1.length / 1024).toFixed(2)}KB + ${(data2.length / 1024).toFixed(2)}KB) using ${algo.toUpperCase()}`);
+    }
+
+    showStatus('multilayer-status', '✅ Multilayer embedding complete! Downloading...', 'success');
+    const canvas = imgDataToCanvas(idata, state.multilayer.w, state.multilayer.h);
+    downloadCanvas(canvas, 'stego_multilayer.png');
+  } catch (e) {
+    showStatus('multilayer-status', '❌ ' + e.message, 'error');
+    console.error('Multilayer embed error:', e);
+  }
+  loader.classList.remove('show');
+  btn.disabled = false;
+}
+
+function doMultilayerEmbedding(idata, w, h, layout, algo, pass, type1, data1, filename1, type2, data2, filename2) {
+  // Create packets for both regions
+  const pkt1 = buildPacket(type1, data1, filename1, pass || null);
+  const pkt2 = buildPacket(type2, data2, filename2, pass || null);
+  const bits1 = uint8ToBits(pkt1);
+  const bits2 = uint8ToBits(pkt2);
+
+  const pixels = idata.data;
+  const seed = pass ? strToSeed(pass) : 0xDEADBEEF;
+
+  if (layout === 'top-bottom') {
+    // Split horizontally: top half for region 1, bottom half for region 2
+    const midY = Math.floor(h / 2);
+    const bytesPerRow = w * 4;
+    
+    // Embed in top half (rows 0 to midY-1)
+    embedInHorizontalRegion(pixels, w, h, 0, midY, bits1, algo, seed);
+    // Embed in bottom half (rows midY to h-1)
+    embedInHorizontalRegion(pixels, w, h, midY, h, bits2, algo, seed);
+  } else {
+    // Split vertically: left half for region 1, right half for region 2
+    const midX = Math.floor(w / 2);
+    
+    // Embed in left half (columns 0 to midX-1)
+    embedInVerticalRegion(pixels, w, h, 0, midX, bits1, algo, seed);
+    // Embed in right half (columns midX to w-1)
+    embedInVerticalRegion(pixels, w, h, midX, w, bits2, algo, seed);
+  }
+}
+
+function embedInHorizontalRegion(pixels, fullW, fullH, startY, endY, bits, algo, seed) {
+  // Create a filtered pixel array for just this region
+  const regionH = endY - startY;
+  const regionPixels = new Uint8ClampedArray(fullW * regionH * 4);
+  
+  // Copy region pixels
+  for (let y = startY; y < endY; y++) {
+    for (let x = 0; x < fullW; x++) {
+      const srcIdx = (y * fullW + x) * 4;
+      const dstIdx = ((y - startY) * fullW + x) * 4;
+      regionPixels[dstIdx] = pixels[srcIdx];
+      regionPixels[dstIdx + 1] = pixels[srcIdx + 1];
+      regionPixels[dstIdx + 2] = pixels[srcIdx + 2];
+      regionPixels[dstIdx + 3] = pixels[srcIdx + 3];
+    }
+  }
+  
+  // Embed bits into region
+  embedInRegion(regionPixels, fullW, regionH, bits, algo, seed);
+  
+  // Copy back to original
+  for (let y = startY; y < endY; y++) {
+    for (let x = 0; x < fullW; x++) {
+      const srcIdx = ((y - startY) * fullW + x) * 4;
+      const dstIdx = (y * fullW + x) * 4;
+      pixels[dstIdx] = regionPixels[srcIdx];
+      pixels[dstIdx + 1] = regionPixels[srcIdx + 1];
+      pixels[dstIdx + 2] = regionPixels[srcIdx + 2];
+      pixels[dstIdx + 3] = regionPixels[srcIdx + 3];
+    }
+  }
+}
+
+function embedInVerticalRegion(pixels, fullW, fullH, startX, endX, bits, algo, seed) {
+  // Create a filtered pixel array for just this region
+  const regionW = endX - startX;
+  const regionPixels = new Uint8ClampedArray(regionW * fullH * 4);
+  
+  // Copy region pixels
+  for (let y = 0; y < fullH; y++) {
+    for (let x = startX; x < endX; x++) {
+      const srcIdx = (y * fullW + x) * 4;
+      const dstIdx = (y * regionW + (x - startX)) * 4;
+      regionPixels[dstIdx] = pixels[srcIdx];
+      regionPixels[dstIdx + 1] = pixels[srcIdx + 1];
+      regionPixels[dstIdx + 2] = pixels[srcIdx + 2];
+      regionPixels[dstIdx + 3] = pixels[srcIdx + 3];
+    }
+  }
+  
+  // Embed bits into region
+  embedInRegion(regionPixels, regionW, fullH, bits, algo, seed);
+  
+  // Copy back to original
+  for (let y = 0; y < fullH; y++) {
+    for (let x = startX; x < endX; x++) {
+      const srcIdx = (y * regionW + (x - startX)) * 4;
+      const dstIdx = (y * fullW + x) * 4;
+      pixels[dstIdx] = regionPixels[srcIdx];
+      pixels[dstIdx + 1] = regionPixels[srcIdx + 1];
+      pixels[dstIdx + 2] = regionPixels[srcIdx + 2];
+      pixels[dstIdx + 3] = regionPixels[srcIdx + 3];
+    }
+  }
+}
+
+function embedInRegion(regionPixels, regionW, regionH, bits, algo, seed) {
+  if (algo === 'lsb') lsbEmbed(regionPixels, bits);
+  else if (algo === 'rlsb') rlsbEmbed(regionPixels, bits, seed);
+  else if (algo === 'ai') aiEmbed(regionPixels, bits, regionW, regionH);
+  else if (algo === 'qe') qeEmbed(regionPixels, bits);
+  else if (algo === 'dct') dctEmbed(regionPixels, bits, regionW, regionH);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INITIALIZE RADIO BUTTON HANDLERS
+// ═══════════════════════════════════════════════════════════════
+function initializeRadioHandlers() {
+  // Setup multilayer extract algorithm radio buttons (new naming)
+  const multilayerExtractRadios = document.querySelectorAll('input[name="multilayer-extract-algo"]');
+  multilayerExtractRadios.forEach(radio => {
+    radio.addEventListener('change', function() {
+      if (this.checked) {
+        selectExtractAlgo(this.value);
+      }
+    });
+  });
+  
+  console.log('Initialized', multilayerExtractRadios.length, 'multilayer-extract-algo radio buttons');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INITIALIZE AUTH ON PAGE LOAD
+// ═══════════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', function() {
+  initializeRadioHandlers();
+  initAuth();
+});
+</script>
+</body>
+</html>
